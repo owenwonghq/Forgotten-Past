@@ -4152,7 +4152,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1291179870
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4204,7 +4204,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4781c1d6126e08846857b67d3f0c81ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIPageManager
-  pages: []
+  pages:
+  - {fileID: 1663476137}
+  - {fileID: 2129867686}
+  - {fileID: 307484958}
+  - {fileID: 1703425575}
+  - {fileID: 960478544}
+  - {fileID: 2101328826}
+  - {fileID: 606796668}
 --- !u!4 &1291179872
 Transform:
   m_ObjectHideFlags: 0
