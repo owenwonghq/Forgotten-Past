@@ -1,127 +1,126 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
 public class PlacePortalOnFloor : MonoBehaviour
 {
-    [Tooltip("Drag AR_Portal_Root here")]
+    [Header("Portal & Ghost References")]
+    [Tooltip("Drag your real AR_Portal_Root GameObject here")]
     public Transform portalRoot;
 
+    [Tooltip("Drag your DoorGhostPreview GameObject here")]
+    public Transform ghostPreview;
+
+    [Header("UI Logic")]
+    [Tooltip("Drag your UI_Manager GameObject here")]
+    public UIPageManager uiPageManager;
+    [Tooltip("The index of the page to show after placement (e.g., 4 for Page_Interaction)")]
+    public int interactionPageIndex = 4;
+
     [Header("Wall Placement Settings")]
-    [Tooltip("Check this if the door spawns facing into the wall instead of out into the room")]
+    public bool snapToDetectedPlane = true;
+    public bool requireWallForSnap = true;
+    public float fallbackDistance = 2f;
+    public float ghostSmoothSpeed = 15f;
     public bool flipFacingDirection = false;
-
-    [Tooltip("Aligns the bottom of the doorway with the detected floor height so the mammoth doesn't float")]
-    public bool snapToDetectedFloor = true;
-
-    [Tooltip("Manual vertical adjustment (in meters) if needed")]
     public float verticalOffset = 0f;
 
+    [Header("Settings")]
+    public bool isPlaced = false;
+
     private ARRaycastManager raycastManager;
-    private ARAnchorManager anchorManager;
     private ARPlaneManager planeManager;
-    private ARAnchor currentAnchor;
     private static readonly List<ARRaycastHit> hits = new List<ARRaycastHit>();
 
     void Awake()
     {
         raycastManager = GetComponent<ARRaycastManager>();
-        anchorManager = GetComponent<ARAnchorManager>();
         planeManager = GetComponent<ARPlaneManager>();
+
+        if (uiPageManager == null)
+        {
+            uiPageManager = Object.FindFirstObjectByType<UIPageManager>();
+        }
     }
 
-    async void Update()
+    void Update()
     {
-        if (portalRoot == null || raycastManager == null || Pointer.current == null) return;
+        if (isPlaced || raycastManager == null) return;
 
-        if (Pointer.current.press.wasPressedThisFrame)
+        Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+
+        if (raycastManager.Raycast(screenCenter, hits, TrackableType.PlaneWithinPolygon))
         {
-            Vector2 screenPos = Pointer.current.position.ReadValue();
+            ARRaycastHit hit = hits[0];
 
-            if (raycastManager.Raycast(screenPos, hits, TrackableType.PlaneWithinPolygon))
+            if (ghostPreview != null)
             {
-                // Filter specifically for a vertical wall hit
-                ARRaycastHit? wallHit = null;
-                foreach (var hit in hits)
-                {
-                    if (hit.trackable is ARPlane plane && plane.alignment == PlaneAlignment.Vertical)
-                    {
-                        wallHit = hit;
-                        break;
-                    }
-                }
+                if (!ghostPreview.gameObject.activeSelf)
+                    ghostPreview.gameObject.SetActive(true);
 
-                if (!wallHit.HasValue) return;
-
-                Pose hitPose = wallHit.Value.pose;
-
-                // Clean up the previous anchor if repositioning the portal
-                if (currentAnchor != null)
-                {
-                    portalRoot.SetParent(null);
-                    Destroy(currentAnchor.gameObject);
-                    currentAnchor = null;
-                }
-
-                // Create an AR Anchor at the tapped spot on the wall
-                if (anchorManager != null)
-                {
-                    var result = await anchorManager.TryAddAnchorAsync(hitPose);
-                    if (result.status.IsSuccess())
-                    {
-                        currentAnchor = result.value;
-                        portalRoot.SetParent(currentAnchor.transform);
-                    }
-                }
-
-                // Snap the doorway's base to the floor height while keeping it flush against the wall
-                float yOffset = verticalOffset;
-                if (snapToDetectedFloor && TryGetFloorY(out float floorY))
-                {
-                    yOffset += (floorY - hitPose.position.y);
-                }
-
-                if (currentAnchor != null)
-                    portalRoot.localPosition = new Vector3(0f, yOffset, 0f);
-                else
-                    portalRoot.position = hitPose.position + new Vector3(0f, yOffset, 0f);
-
-                // In AR Foundation, hitPose.up is the surface normal pointing outward from the wall
-                Vector3 wallNormal = hitPose.up;
-                wallNormal.y = 0f; // Keep the doorway strictly upright
-
-                if (wallNormal.sqrMagnitude > 0.001f)
-                {
-                    Vector3 forwardDir = flipFacingDirection ? -wallNormal.normalized : wallNormal.normalized;
-                    portalRoot.rotation = Quaternion.LookRotation(forwardDir, Vector3.up);
-                }
+                ghostPreview.position = hit.pose.position + (Vector3.up * verticalOffset);
+                AlignPortalRotation(ghostPreview, hit);
+            }
+        }
+        else
+        {
+            if (ghostPreview != null && ghostPreview.gameObject.activeSelf)
+            {
+                ghostPreview.gameObject.SetActive(false);
             }
         }
     }
 
-    private bool TryGetFloorY(out float lowestFloorY)
+    public void ConfirmPlacement()
     {
-        lowestFloorY = float.MaxValue;
-        bool foundFloor = false;
+        if (portalRoot == null) return;
 
-        if (planeManager == null || Camera.main == null) return false;
-
-        float cameraY = Camera.main.transform.position.y;
-
-        foreach (ARPlane plane in planeManager.trackables)
+        if (ghostPreview != null && ghostPreview.gameObject.activeSelf)
         {
-            if (plane.alignment == PlaneAlignment.HorizontalUp && plane.transform.position.y < cameraY)
-            {
-                if (plane.transform.position.y < lowestFloorY)
-                {
-                    lowestFloorY = plane.transform.position.y;
-                    foundFloor = true;
-                }
-            }
+            portalRoot.position = ghostPreview.position;
+            portalRoot.rotation = ghostPreview.rotation;
         }
 
-        return foundFloor;
+        portalRoot.gameObject.SetActive(true);
+
+        if (ghostPreview != null)
+        {
+            ghostPreview.gameObject.SetActive(false);
+        }
+
+        isPlaced = true;
+
+        if (uiPageManager != null)
+        {
+            uiPageManager.ShowPage(interactionPageIndex);
+        }
+    }
+
+    public void ResetPlacement()
+    {
+        isPlaced = false;
+        if (portalRoot != null) portalRoot.gameObject.SetActive(false);
+    }
+
+    private void AlignPortalRotation(Transform targetTransform, ARRaycastHit hit)
+    {
+        ARPlane plane = planeManager != null ? planeManager.GetPlane(hit.trackableId) : null;
+
+        if (plane != null && plane.alignment == PlaneAlignment.Vertical)
+        {
+            targetTransform.rotation = hit.pose.rotation;
+            if (flipFacingDirection) targetTransform.Rotate(0, 180, 0);
+        }
+        else
+        {
+            Vector3 lookTarget = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+            lookTarget.y = hit.pose.position.y;
+            Vector3 direction = (lookTarget - hit.pose.position).normalized;
+            if (direction != Vector3.zero)
+            {
+                targetTransform.rotation = Quaternion.LookRotation(direction);
+            }
+        }
     }
 }

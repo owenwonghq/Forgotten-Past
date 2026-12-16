@@ -1303,9 +1303,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 805641674}
+      - m_Target: {fileID: 11500000, guid: b3f839e5de2d1ea459218470eb3694d7, type: 3}
         m_TargetAssemblyTypeName: PortalSequenceManager, Assembly-CSharp
-        m_MethodName: SpawnPortalOnWall
+        m_MethodName: 
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -2369,6 +2369,7 @@ GameObject:
   - component: {fileID: 805641669}
   - component: {fileID: 805641668}
   - component: {fileID: 805641674}
+  - component: {fileID: 805641675}
   m_Layer: 0
   m_Name: XR Origin
   m_TagString: Untagged
@@ -2503,6 +2504,29 @@ MonoBehaviour:
   requireWallForSpawn: 1
   fallbackDistance: 2
   ghostSmoothSpeed: 15
+--- !u!114 &805641675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 805641667}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3f839e5de2d1ea459218470eb3694d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlacePortalOnFloor
+  portalRoot: {fileID: 1934712282}
+  ghostPreview: {fileID: 1415449566140267811}
+  uiPageManager: {fileID: 1291179871}
+  interactionPageIndex: 5
+  snapToDetectedPlane: 1
+  requireWallForSnap: 1
+  fallbackDistance: 2
+  ghostSmoothSpeed: 15
+  flipFacingDirection: 0
+  verticalOffset: 0
+  isPlaced: 0
 --- !u!1 &818011633
 GameObject:
   m_ObjectHideFlags: 0
@@ -3171,7 +3195,7 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
@@ -3250,7 +3274,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &960478545
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3849,7 +3873,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1220340018}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179869}
+        m_TargetAssemblyTypeName: 
+        m_MethodName: 
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1220340018
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5404,7 +5440,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1569694951}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Prehistoric_Environment
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5604,8 +5640,8 @@ Transform:
   m_GameObject: {fileID: 1622473377}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 10, y: 10, z: 10}
+  m_LocalPosition: {x: 0, y: 11.79, z: 0}
+  m_LocalScale: {x: 31.744001, y: 31.744001, z: 31.744001}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1934712282}
@@ -5656,7 +5692,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b038aedbf7fc123459e21377ae4e6a42, type: 2}
+  - {fileID: 2100000, guid: 0928053e5ce6d9d49a8a4d0481855317, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -7761,7 +7797,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &2101328827
 RectTransform:
   m_ObjectHideFlags: 0
