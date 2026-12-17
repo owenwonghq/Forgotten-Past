@@ -25,6 +25,13 @@ public class PortalSequenceManager : MonoBehaviour
     [Tooltip("Optional: Drag the UI 'Call Mammoth' Button here so it appears once the door opens")]
     public GameObject callMammothButton;
 
+    [Header("UI Flow Integration")]
+    [Tooltip("Page index to switch to after placing the portal (e.g., 5 for door view)")]
+    public int portalPlacedPageIndex = 5;
+
+    [Tooltip("Page index to switch to after mammoth arrives in the room (e.g., 6 for interaction page)")]
+    public int finalInteractionPageIndex = 6;
+
     [Header("2. Mammoth Animation References")]
     [Tooltip("Drag realistic_mammoth_3d_model here")]
     public Animation mammothLegacyAnimation;
@@ -36,7 +43,7 @@ public class PortalSequenceManager : MonoBehaviour
     public string mammothWalkClipName = "Walk";
 
     [Tooltip("Drag realistic_mammoth_3d_model here to link PortalMammothWalk")]
-    public MonoBehaviour mammothWalkScript;
+    public PortalMammothWalk mammothWalkScript;
 
     [Header("3. Wall Ghost & Placement Settings")]
     [Tooltip("Check if the door faces into the wall instead of out into the room")]
@@ -73,20 +80,19 @@ public class PortalSequenceManager : MonoBehaviour
 
     void Start()
     {
-        // Ensure door starts closed
         if (doorController != null)
             doorController.open = false;
 
-        // Freeze mammoth and disable walk script until called
         if (mammothLegacyAnimation != null)
         {
             mammothLegacyAnimation.playAutomatically = false;
             mammothLegacyAnimation.Stop();
         }
+        
+        // Ensure the wandering script is disabled until the door opens
         if (mammothWalkScript != null)
             mammothWalkScript.enabled = false;
 
-        // Hide portal, ghost preview, and Call Mammoth button at startup
         if (portalRoot != null) portalRoot.gameObject.SetActive(false);
         if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);
         if (callMammothButton != null) callMammothButton.SetActive(false);
@@ -96,14 +102,12 @@ public class PortalSequenceManager : MonoBehaviour
     {
         if (Camera.main == null) return;
 
-        // PHASE 1: Track wall and update the ghost preview before spawning
         if (!isPortalSpawned)
         {
             UpdateGhostPreview();
             return;
         }
 
-        // PHASE 2: Wait for user to tap the doorknob to open the door
         if (!isDoorOpened && Pointer.current != null && Pointer.current.press.wasPressedThisFrame)
         {
             Vector2 screenPos = Pointer.current.position.ReadValue();
@@ -166,9 +170,6 @@ public class PortalSequenceManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Wire this to your UI 'Spawn / Place Portal' button's OnClick() event.
-    /// </summary>
     public async void SpawnPortalOnWall()
     {
         if (portalRoot == null || Camera.main == null) return;
@@ -218,35 +219,33 @@ public class PortalSequenceManager : MonoBehaviour
 
         portalRoot.gameObject.SetActive(true);
         isPortalSpawned = true;
+
+        UIPageManager pageManager = Object.FindFirstObjectByType<UIPageManager>();
+        if (pageManager != null)
+        {
+            pageManager.ShowPage(portalPlacedPageIndex);
+        }
     }
 
     private void OpenDoorAndIdleMammoth()
     {
         isDoorOpened = true;
 
-        // Swing the door open using DoorScript.Door
         if (doorController != null && !doorController.open)
         {
             doorController.OpenDoor();
         }
 
-        // Start the mammoth's Idle animation inside the portal
-        if (mammothLegacyAnimation != null)
+        // --- THE FIX: Enable wandering logic as soon as the door opens ---
+        if (mammothWalkScript != null)
         {
-            if (!string.IsNullOrEmpty(mammothIdleClipName) && mammothLegacyAnimation.GetClip(mammothIdleClipName) != null)
-                mammothLegacyAnimation.Play(mammothIdleClipName);
-            else
-                mammothLegacyAnimation.Play();
+            mammothWalkScript.enabled = true;
         }
 
-        // Reveal the 'Call Mammoth' button now that the door is open
         if (callMammothButton != null)
             callMammothButton.SetActive(true);
     }
 
-    /// <summary>
-    /// Wire this to your UI 'Call Mammoth' button's OnClick() event so it walks out of the portal.
-    /// </summary>
     public void CallMammothOut()
     {
         if (!isDoorOpened || isMammothCalled) return;
@@ -255,16 +254,12 @@ public class PortalSequenceManager : MonoBehaviour
         if (callMammothButton != null)
             callMammothButton.SetActive(false);
 
-        if (mammothLegacyAnimation != null)
-        {
-            if (!string.IsNullOrEmpty(mammothWalkClipName) && mammothLegacyAnimation.GetClip(mammothWalkClipName) != null)
-                mammothLegacyAnimation.CrossFade(mammothWalkClipName, 0.25f);
-            else
-                mammothLegacyAnimation.Play();
-        }
-
+        // --- THE FIX: Delegate the call directly to the Walk script's improved logic ---
         if (mammothWalkScript != null)
+        {
             mammothWalkScript.enabled = true;
+            mammothWalkScript.CallMammoth();
+        }
     }
 
     private void CalculateAlignedTransform(Pose wallPose, out Vector3 alignedPos, out Quaternion alignedRot)

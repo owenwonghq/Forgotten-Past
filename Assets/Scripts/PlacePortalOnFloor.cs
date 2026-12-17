@@ -6,37 +6,31 @@ using UnityEngine.XR.ARSubsystems;
 public class PlacePortalOnFloor : MonoBehaviour
 {
     [Header("Portal & Ghost References")]
-    [Tooltip("Drag your real AR_Portal_Root GameObject here")]
     public Transform portalRoot;
-
-    [Tooltip("Drag your DoorGhostPreview GameObject here")]
     public Transform ghostPreview;
 
     [Header("UI Logic")]
-    [Tooltip("Drag your UI_Manager GameObject here")]
     public UIPageManager uiPageManager;
-    [Tooltip("The index of the page to show after placement (e.g., 4 for Page_Interaction)")]
-    public int interactionPageIndex = 4;
+    public int interactionPageIndex = 6;
 
-    [Header("Wall Placement Settings")]
-    public bool snapToDetectedPlane = true;
-    public bool requireWallForSnap = true;
-    public float fallbackDistance = 2f;
-    public float ghostSmoothSpeed = 15f;
+    [Header("Placement Settings")]
+    public bool requireWall = true;
     public bool flipFacingDirection = false;
-    public float verticalOffset = 0f;
-
-    [Header("Settings")]
+    [Tooltip("Extra vertical offset if your door pivot isn't at the very bottom")]
+    public float floorYOffset = 0f;
     public bool isPlaced = false;
 
     private ARRaycastManager raycastManager;
     private ARPlaneManager planeManager;
+    private Camera arCamera;
+    private float? detectedFloorY = null;
     private static readonly List<ARRaycastHit> hits = new List<ARRaycastHit>();
 
     void Awake()
     {
         raycastManager = GetComponent<ARRaycastManager>();
         planeManager = GetComponent<ARPlaneManager>();
+        arCamera = Camera.main;
 
         if (uiPageManager == null)
         {
@@ -44,31 +38,76 @@ public class PlacePortalOnFloor : MonoBehaviour
         }
     }
 
+    void OnEnable()
+    {
+        // Reset placement state when this page is re-activated
+        isPlaced = false;
+    }
+
     void Update()
     {
         if (isPlaced || raycastManager == null) return;
+
+        UpdateDetectedFloorY();
 
         Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
         if (raycastManager.Raycast(screenCenter, hits, TrackableType.PlaneWithinPolygon))
         {
             ARRaycastHit hit = hits[0];
+            ARPlane hitPlane = planeManager != null ? planeManager.GetPlane(hit.trackableId) : null;
+
+            bool isVertical = hitPlane != null
+                ? hitPlane.alignment == PlaneAlignment.Vertical
+                : Mathf.Abs(hit.pose.up.y) < 0.5f;
+
+            // Keep ghost hidden when aiming directly at the floor if requireWall is on
+            if (requireWall && !isVertical)
+            {
+                HideGhost();
+                return;
+            }
+
+            Vector3 targetPos = hit.pose.position;
+            Quaternion targetRot;
+
+            if (isVertical)
+            {
+                if (detectedFloorY.HasValue)
+                {
+                    targetPos.y = detectedFloorY.Value + floorYOffset;
+                }
+
+                Vector3 wallNormal = hit.pose.up;
+                wallNormal.y = 0f;
+                if (wallNormal.sqrMagnitude < 0.0001f) wallNormal = Vector3.forward;
+                if (flipFacingDirection) wallNormal = -wallNormal;
+
+                targetRot = Quaternion.LookRotation(wallNormal.normalized, Vector3.up);
+            }
+            else
+            {
+                Vector3 lookDir = arCamera != null
+                    ? (arCamera.transform.position - targetPos)
+                    : Vector3.forward;
+                lookDir.y = 0f;
+                if (lookDir.sqrMagnitude < 0.0001f) lookDir = Vector3.forward;
+                if (flipFacingDirection) lookDir = -lookDir;
+
+                targetRot = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+            }
 
             if (ghostPreview != null)
             {
                 if (!ghostPreview.gameObject.activeSelf)
                     ghostPreview.gameObject.SetActive(true);
 
-                ghostPreview.position = hit.pose.position + (Vector3.up * verticalOffset);
-                AlignPortalRotation(ghostPreview, hit);
+                ghostPreview.SetPositionAndRotation(targetPos, targetRot);
             }
         }
         else
         {
-            if (ghostPreview != null && ghostPreview.gameObject.activeSelf)
-            {
-                ghostPreview.gameObject.SetActive(false);
-            }
+            HideGhost();
         }
     }
 
@@ -77,24 +116,14 @@ public class PlacePortalOnFloor : MonoBehaviour
         if (portalRoot == null) return;
 
         if (ghostPreview != null && ghostPreview.gameObject.activeSelf)
-        {
-            portalRoot.position = ghostPreview.position;
-            portalRoot.rotation = ghostPreview.rotation;
-        }
+            portalRoot.SetPositionAndRotation(ghostPreview.position, ghostPreview.rotation);
 
         portalRoot.gameObject.SetActive(true);
-
-        if (ghostPreview != null)
-        {
-            ghostPreview.gameObject.SetActive(false);
-        }
-
+        HideGhost();
         isPlaced = true;
 
         if (uiPageManager != null)
-        {
             uiPageManager.ShowPage(interactionPageIndex);
-        }
     }
 
     public void ResetPlacement()
@@ -103,24 +132,34 @@ public class PlacePortalOnFloor : MonoBehaviour
         if (portalRoot != null) portalRoot.gameObject.SetActive(false);
     }
 
-    private void AlignPortalRotation(Transform targetTransform, ARRaycastHit hit)
+    private void UpdateDetectedFloorY()
     {
-        ARPlane plane = planeManager != null ? planeManager.GetPlane(hit.trackableId) : null;
+        if (planeManager == null) return;
 
-        if (plane != null && plane.alignment == PlaneAlignment.Vertical)
+        float lowestY = float.MaxValue;
+        bool foundFloor = false;
+
+        foreach (ARPlane plane in planeManager.trackables)
         {
-            targetTransform.rotation = hit.pose.rotation;
-            if (flipFacingDirection) targetTransform.Rotate(0, 180, 0);
-        }
-        else
-        {
-            Vector3 lookTarget = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
-            lookTarget.y = hit.pose.position.y;
-            Vector3 direction = (lookTarget - hit.pose.position).normalized;
-            if (direction != Vector3.zero)
+            if (plane.alignment == PlaneAlignment.HorizontalUp)
             {
-                targetTransform.rotation = Quaternion.LookRotation(direction);
+                if (plane.transform.position.y < lowestY)
+                {
+                    lowestY = plane.transform.position.y;
+                    foundFloor = true;
+                }
             }
         }
+
+        if (foundFloor)
+        {
+            detectedFloorY = lowestY;
+        }
+    }
+
+    private void HideGhost()
+    {
+        if (ghostPreview != null && ghostPreview.gameObject.activeSelf)
+            ghostPreview.gameObject.SetActive(false);
     }
 }

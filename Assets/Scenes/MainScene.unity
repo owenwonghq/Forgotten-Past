@@ -755,7 +755,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.049000002, y: 0.1705675}
   m_AnchorMax: {x: 0.95000005, y: 0.25771168}
-  m_AnchoredPosition: {x: 0, y: -1.4999924}
+  m_AnchoredPosition: {x: 0, y: -1.5}
   m_SizeDelta: {x: 0, y: 2.0800018}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &202442794
@@ -877,7 +877,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 220880055}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 805641674}
+        m_TargetAssemblyTypeName: PortalSequenceManager, Assembly-CSharp
+        m_MethodName: CallMammothOut
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &220880055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1035,7 +1047,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 293491595}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: NextPage
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &307484958
 GameObject:
   m_ObjectHideFlags: 0
@@ -1142,8 +1166,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalMammothWalk
   portalWindow: {fileID: 933710224}
+  doorScript: {fileID: 868446406}
+  portalWorldCenterTransform: {fileID: 1569694951}
   walkSpeed: 0.8
   stopDistance: 1.5
+  wanderBeforeCalled: 1
+  wanderRadius: 3
+  wanderTimer: 3
   walkClipName: Mammoth|Mammoth-Move-Fwd
   idleClipName: Mammoth|A - Mammoth-Idle
 --- !u!1 &378053703
@@ -1303,9 +1332,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 11500000, guid: b3f839e5de2d1ea459218470eb3694d7, type: 3}
+      - m_Target: {fileID: 805641674}
         m_TargetAssemblyTypeName: PortalSequenceManager, Assembly-CSharp
-        m_MethodName: 
+        m_MethodName: SpawnPortalOnWall
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -1971,7 +2000,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.392}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2493,12 +2522,14 @@ MonoBehaviour:
   doorGhostPreview: {fileID: 1415449566140267811}
   doorController: {fileID: 868446406}
   knobTransform: {fileID: 868446405}
-  spawnButton: {fileID: 0}
-  callMammothButton: {fileID: 0}
+  spawnButton: {fileID: 415760935}
+  callMammothButton: {fileID: 220880052}
+  portalPlacedPageIndex: 5
+  finalInteractionPageIndex: 6
   mammothLegacyAnimation: {fileID: 1327940749}
   mammothIdleClipName: Idle
   mammothWalkClipName: Walk
-  mammothWalkScript: {fileID: 0}
+  mammothWalkScript: {fileID: 326112604}
   flipFacingDirection: 1
   snapToDetectedFloor: 1
   requireWallForSpawn: 1
@@ -2511,7 +2542,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 805641667}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b3f839e5de2d1ea459218470eb3694d7, type: 3}
   m_Name: 
@@ -2520,12 +2551,9 @@ MonoBehaviour:
   ghostPreview: {fileID: 1415449566140267811}
   uiPageManager: {fileID: 1291179871}
   interactionPageIndex: 5
-  snapToDetectedPlane: 1
-  requireWallForSnap: 1
-  fallbackDistance: 2
-  ghostSmoothSpeed: 15
-  flipFacingDirection: 0
-  verticalOffset: 0
+  requireWall: 1
+  flipFacingDirection: 1
+  floorYOffset: 0
   isPlaced: 0
 --- !u!1 &818011633
 GameObject:
@@ -3119,7 +3147,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3459,7 +3487,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 970356978}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: NextPage
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1022455545
 GameObject:
   m_ObjectHideFlags: 0
@@ -3510,7 +3550,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3827,7 +3867,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.423, y: 0.13828833}
   m_AnchorMax: {x: 0.60748756, y: 0.18758585}
-  m_AnchoredPosition: {x: -6, y: -1.5}
+  m_AnchoredPosition: {x: -6, y: -47}
   m_SizeDelta: {x: 8.690002, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1220340017
@@ -3874,13 +3914,13 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1291179869}
-        m_TargetAssemblyTypeName: 
-        m_MethodName: 
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: NextPage
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
@@ -4132,7 +4172,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1257122272}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: PreviousPage
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1257122272
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4382,7 +4434,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1296430564}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: NextPage
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1319632103
 GameObject:
   m_ObjectHideFlags: 0
@@ -4464,7 +4528,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1319632106}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1291179871}
+        m_TargetAssemblyTypeName: UIPageManager, Assembly-CSharp
+        m_MethodName: PreviousPage
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1319632106
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5173,7 +5249,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8897093224900880590, guid: 473d0003f004019498bae9a2d13a7aea, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 10.75
+      value: 3.88
       objectReference: {fileID: 0}
     - target: {fileID: 8897093224900880590, guid: 473d0003f004019498bae9a2d13a7aea, type: 3}
       propertyPath: m_LocalRotation.w
@@ -5456,7 +5532,7 @@ Transform:
   m_GameObject: {fileID: 1569694950}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 3.57}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5640,7 +5716,7 @@ Transform:
   m_GameObject: {fileID: 1622473377}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 11.79, z: 0}
+  m_LocalPosition: {x: 0, y: 0.3, z: 1.51}
   m_LocalScale: {x: 31.744001, y: 31.744001, z: 31.744001}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -6814,7 +6890,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.1
-  far clip plane: 20
+  far clip plane: 100
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -7289,7 +7365,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7596,7 +7672,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2016648327
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7838,7 +7914,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.392}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.07450981}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -8358,7 +8434,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &1419668654230886581
 GameObject:
   m_ObjectHideFlags: 0
@@ -8588,9 +8664,9 @@ SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 1251705980}
+  - {fileID: 805641673}
   - {fileID: 826325208}
   - {fileID: 1291179872}
-  - {fileID: 805641673}
   - {fileID: 818011636}
   - {fileID: 1934712282}
   - {fileID: 1932068422}

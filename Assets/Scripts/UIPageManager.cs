@@ -13,6 +13,8 @@ public class UIPageManager : MonoBehaviour
 
     public void ShowPage(int pageIndex)
     {
+        if (pages == null || pages.Count == 0) return;
+
         for (int i = 0; i < pages.Count; i++)
         {
             if (pages[i] != null)
@@ -23,11 +25,33 @@ public class UIPageManager : MonoBehaviour
     // Convenient helper to wire up any "Next" or "Continue" button
     public void NextPage()
     {
+        if (pages == null || pages.Count == 0) return;
+
         for (int i = 0; i < pages.Count; i++)
         {
             if (pages[i] != null && pages[i].activeSelf && i + 1 < pages.Count)
             {
                 ShowPage(i + 1);
+                return;
+            }
+        }
+    }
+
+    // New helper to wire up any "Back" or "Previous" button
+    public void PreviousPage()
+    {
+        if (pages == null || pages.Count == 0) return;
+
+        for (int i = 0; i < pages.Count; i++)
+        {
+            // Find which page is currently active
+            if (pages[i] != null && pages[i].activeSelf)
+            {
+                // If there is a page before this one, show it
+                if (i - 1 >= 0)
+                {
+                    ShowPage(i - 1);
+                }
                 return;
             }
         }
