@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.Rendering;
 
 public class PortalSequenceManager : MonoBehaviour
 {
@@ -45,6 +47,27 @@ public class PortalSequenceManager : MonoBehaviour
     [Tooltip("Drag realistic_mammoth_3d_model here to link PortalMammothWalk")]
     public PortalMammothWalk mammothWalkScript;
 
+    [Header("Mammoth Call Audio")]
+    [Tooltip("Played from the Sound button before the mammoth begins walking out")]
+    public AudioClip mammothCallClip;
+    [Range(0f, 1f)] public float listenCallVolume = 1f;
+    [Header("Door Placement Audio")]
+    [Tooltip("Played when the wooden portal door is successfully placed")]
+    public AudioClip doorPlacementClip;
+    [Range(0f, 1f)] public float doorPlacementVolume = 0.5f;
+    [Tooltip("Brief pause after the call ends before the mammoth starts moving")]
+    public float pauseAfterCall = 0.35f;
+
+    [Header("Snowfall in the Real Room")]
+    [SerializeField] private GameObject snowfallPrefab;
+    [SerializeField] private Material snowfallMaterial;
+    [SerializeField] private Vector3 snowfallLocalOffset = new Vector3(0f, 3f, 0.45f);
+    [SerializeField, Min(0f)] private float snowfallRate = 65f;
+    [SerializeField, Min(0.005f)] private float snowfallParticleSize = 0.1f;
+    [SerializeField, Min(0f)] private float snowfallGravity = 0.04f;
+    private ParticleSystem snowfallInstance;
+    private Material runtimeSnowMaterial;
+
     [Header("3. Wall Ghost & Placement Settings")]
     [Tooltip("Check if the door faces into the wall instead of out into the room")]
     public bool flipFacingDirection = false;
@@ -64,15 +87,24 @@ public class PortalSequenceManager : MonoBehaviour
     private bool isPortalSpawned = false;
     private bool isDoorOpened = false;
     private bool isMammothCalled = false;
+    private bool isMammothCallPlaying = false;
+    private bool isListenActionPlaying = false;
     private bool hasWallHit = false;
     private Pose latestWallPose;
     private UnityEngine.UI.Button uiButtonComponent;
+    private AudioSource mammothCallAudioSource;
 
     void Awake()
     {
         raycastManager = GetComponent<ARRaycastManager>();
         anchorManager = GetComponent<ARAnchorManager>();
         planeManager = GetComponent<ARPlaneManager>();
+
+        mammothCallAudioSource = GetComponent<AudioSource>();
+        if (mammothCallAudioSource == null)
+            mammothCallAudioSource = gameObject.AddComponent<AudioSource>();
+        mammothCallAudioSource.playOnAwake = false;
+        mammothCallAudioSource.spatialBlend = 0f;
 
         if (spawnButton != null)
             uiButtonComponent = spawnButton.GetComponent<UnityEngine.UI.Button>();
@@ -220,6 +252,9 @@ public class PortalSequenceManager : MonoBehaviour
         portalRoot.gameObject.SetActive(true);
         isPortalSpawned = true;
 
+        if (mammothCallAudioSource != null && doorPlacementClip != null)
+            mammothCallAudioSource.PlayOneShot(doorPlacementClip, doorPlacementVolume);
+
         UIPageManager pageManager = Object.FindFirstObjectByType<UIPageManager>();
         if (pageManager != null)
         {
@@ -242,24 +277,151 @@ public class PortalSequenceManager : MonoBehaviour
             mammothWalkScript.enabled = true;
         }
 
+        StartSnowfallEffect();
+
         if (callMammothButton != null)
             callMammothButton.SetActive(true);
     }
 
+    private void StartSnowfallEffect()
+    {
+        if (snowfallInstance != null || snowfallPrefab == null || portalRoot == null)
+            return;
+
+        Vector3 spawnPosition = portalRoot.TransformPoint(snowfallLocalOffset);
+        GameObject effect = Instantiate(snowfallPrefab, spawnPosition, portalRoot.rotation, portalRoot);
+        effect.name = "Doorway Snowfall";
+        effect.transform.localScale = Vector3.one;
+        snowfallInstance = effect.GetComponent<ParticleSystem>();
+        if (snowfallInstance == null)
+        {
+            Debug.LogWarning("The assigned snowfall prefab has no ParticleSystem on its root object.", effect);
+            Destroy(effect);
+            return;
+        }
+
+        ParticleSystem.MainModule main = snowfallInstance.main;
+        main.playOnAwake = false;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.startLifetime = 3.5f;
+        main.startSpeed = 0.1f;
+        main.startSize = snowfallParticleSize;
+        main.gravityModifier = snowfallGravity;
+
+        ParticleSystem.EmissionModule emission = snowfallInstance.emission;
+        emission.rateOverTime = snowfallRate;
+
+        ParticleSystem.ShapeModule shape = snowfallInstance.shape;
+        shape.scale = new Vector3(4.5f, 0.1f, 3.5f);
+
+        ParticleSystemRenderer particleRenderer = effect.GetComponent<ParticleSystemRenderer>();
+        Shader urpParticleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (particleRenderer != null && snowfallMaterial != null)
+        {
+            particleRenderer.sharedMaterial = snowfallMaterial;
+        }
+        else if (particleRenderer != null && urpParticleShader != null)
+        {
+            particleRenderer.maxParticleSize = 0.045f;
+            particleRenderer.lengthScale = 1f;
+            particleRenderer.velocityScale = 0f;
+            Texture particleTexture = particleRenderer.sharedMaterial != null
+                ? particleRenderer.sharedMaterial.mainTexture
+                : null;
+            runtimeSnowMaterial = new Material(urpParticleShader);
+            runtimeSnowMaterial.name = "Runtime Snowfall URP Material";
+            runtimeSnowMaterial.SetTexture("_BaseMap", particleTexture);
+            runtimeSnowMaterial.SetColor("_BaseColor", Color.white);
+            runtimeSnowMaterial.SetFloat("_Surface", 1f);
+            runtimeSnowMaterial.SetFloat("_Blend", 0f);
+            runtimeSnowMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            runtimeSnowMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            runtimeSnowMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            runtimeSnowMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            runtimeSnowMaterial.SetFloat("_ZWrite", 0f);
+            runtimeSnowMaterial.renderQueue = 3000;
+            runtimeSnowMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            particleRenderer.sharedMaterial = runtimeSnowMaterial;
+        }
+        else if (urpParticleShader == null)
+            Debug.LogWarning("URP particle shader was not found; snowfall may not render in this project.", this);
+
+        snowfallInstance.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        snowfallInstance.Play(true);
+    }
+
+    private void OnDestroy()
+    {
+        if (runtimeSnowMaterial != null)
+            Destroy(runtimeSnowMaterial);
+    }
+
     public void CallMammothOut()
     {
-        if (!isDoorOpened || isMammothCalled) return;
+        if (!isDoorOpened || isMammothCalled || isMammothCallPlaying) return;
         isMammothCalled = true;
+        isMammothCallPlaying = true;
+
+        if (callMammothButton != null)
+        {
+            UnityEngine.UI.Button button = callMammothButton.GetComponent<UnityEngine.UI.Button>();
+            if (button != null) button.interactable = false;
+        }
+
+        StartCoroutine(PlayCallThenWalk());
+    }
+
+    private IEnumerator PlayCallThenWalk()
+    {
+        if (mammothCallAudioSource != null && mammothCallClip != null)
+        {
+            mammothCallAudioSource.Stop();
+            mammothCallAudioSource.clip = mammothCallClip;
+            mammothCallAudioSource.Play();
+            yield return new WaitForSeconds(mammothCallClip.length);
+        }
+
+        if (pauseAfterCall > 0f)
+            yield return new WaitForSeconds(pauseAfterCall);
 
         if (callMammothButton != null)
             callMammothButton.SetActive(false);
 
-        // --- THE FIX: Delegate the call directly to the Walk script's improved logic ---
+        // The call has finished; only now start the mammoth's walk out animation.
         if (mammothWalkScript != null)
         {
             mammothWalkScript.enabled = true;
             mammothWalkScript.CallMammoth();
         }
+
+        isMammothCallPlaying = false;
+    }
+
+    /// <summary>Replays the mammoth call and matching one-shot animation from the interaction page.</summary>
+    public void ListenToMammoth()
+    {
+        if (!isMammothCalled || !isDoorOpened || isListenActionPlaying || mammothWalkScript == null)
+            return;
+
+        StartCoroutine(PlayListenAction());
+    }
+
+    private IEnumerator PlayListenAction()
+    {
+        isListenActionPlaying = true;
+        float animationLength = mammothWalkScript.PlayListenCallAnimation();
+
+        if (mammothCallAudioSource != null && mammothCallClip != null)
+            mammothCallAudioSource.PlayOneShot(mammothCallClip, listenCallVolume);
+        else
+            Debug.LogWarning("Listen was clicked, but the mammoth call audio clip or AudioSource is missing.", this);
+
+        float audioLength = mammothCallClip != null ? mammothCallClip.length : 0f;
+        yield return new WaitForSeconds(Mathf.Max(animationLength, audioLength));
+
+        mammothWalkScript.FinishListenCallAnimation();
+        isListenActionPlaying = false;
     }
 
     private void CalculateAlignedTransform(Pose wallPose, out Vector3 alignedPos, out Quaternion alignedRot)

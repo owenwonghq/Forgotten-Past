@@ -1,14 +1,49 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class UIPageManager : MonoBehaviour
 {
     [Tooltip("Drag Page 1 through Page 7 panels here in order")]
     public List<GameObject> pages = new List<GameObject>();
 
+    [Header("Homepage Background Music")]
+    [SerializeField] private AudioClip homeBackgroundMusic;
+    [SerializeField, Range(0f, 1f)] private float homeMusicVolume = 0.7f;
+    [SerializeField, Min(0)] private int homePageIndex = 1;
+
+    [Header("Settings Panel Artwork")]
+    [SerializeField] private Texture2D settingsPanelTexture;
+    [SerializeField] private Texture2D settingsToggleOnTexture;
+    [SerializeField] private Texture2D settingsToggleOffTexture;
+    [SerializeField] private Texture2D settingsDoneTexture;
+
+    private AudioSource homeMusicSource;
+    private GameObject settingsOverlay;
+    private Toggle masterAudioToggle;
+    private RawImage masterAudioToggleImage;
+
+    private void Awake()
+    {
+        homeMusicSource = GetComponent<AudioSource>();
+        if (homeMusicSource == null)
+            homeMusicSource = gameObject.AddComponent<AudioSource>();
+
+        homeMusicSource.playOnAwake = false;
+        homeMusicSource.loop = true;
+        homeMusicSource.spatialBlend = 0f;
+        homeMusicSource.mute = false;
+        homeMusicSource.ignoreListenerPause = true;
+        homeMusicSource.ignoreListenerVolume = false;
+        homeMusicSource.volume = homeMusicVolume;
+    }
+
     void Start()
     {
         ShowPage(0); // Start on Page 1 (Forgotten Past title)
+        WirePageNavigation();
+        BuildSettingsOverlay();
+        ApplyMasterAudio(PlayerPrefs.GetInt("ForgottenPast.MasterAudio", 1) == 1);
     }
 
     public void ShowPage(int pageIndex)
@@ -20,6 +55,26 @@ public class UIPageManager : MonoBehaviour
             if (pages[i] != null)
                 pages[i].SetActive(i == pageIndex);
         }
+
+        if (homeMusicSource == null || homeBackgroundMusic == null)
+        {
+            if (pageIndex == homePageIndex)
+                Debug.LogWarning("Homepage music is not assigned on UIPageManager.", this);
+            return;
+        }
+
+        if (pageIndex == homePageIndex)
+        {
+            homeMusicSource.clip = homeBackgroundMusic;
+            homeMusicSource.volume = homeMusicVolume;
+            if (!homeMusicSource.isPlaying)
+            {
+                homeMusicSource.time = 0f;
+                homeMusicSource.Play();
+            }
+        }
+        else if (homeMusicSource.isPlaying)
+            homeMusicSource.Stop();
     }
 
     // Convenient helper to wire up any "Next" or "Continue" button
@@ -55,5 +110,181 @@ public class UIPageManager : MonoBehaviour
                 return;
             }
         }
+    }
+
+    private void WirePageNavigation()
+    {
+        GameObject[] sceneObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+        foreach (GameObject item in sceneObjects)
+        {
+            if (item == null || !item.scene.IsValid())
+                continue;
+
+            if (string.Equals(item.name, "Back_btn", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.name, "Back Button", System.StringComparison.OrdinalIgnoreCase))
+            {
+                Button backButton = GetOrCreateButton(item);
+                backButton.onClick.RemoveListener(ReturnHome);
+                backButton.onClick.AddListener(ReturnHome);
+            }
+            else if (string.Equals(item.name, "settings_btn", System.StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(item.name, "settings button", System.StringComparison.OrdinalIgnoreCase))
+            {
+                Button settingsButton = GetOrCreateButton(item);
+                settingsButton.onClick.RemoveListener(OpenSettings);
+                settingsButton.onClick.AddListener(OpenSettings);
+            }
+        }
+    }
+
+    private static Button GetOrCreateButton(GameObject target)
+    {
+        Image image = target.GetComponent<Image>();
+        if (image == null)
+            image = target.AddComponent<Image>();
+
+        Button button = target.GetComponent<Button>();
+        if (button == null)
+            button = target.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.transition = Selectable.Transition.ColorTint;
+        return button;
+    }
+
+    private void ReturnHome()
+    {
+        if (settingsOverlay != null)
+            settingsOverlay.SetActive(false);
+        ShowPage(homePageIndex);
+    }
+
+    private void BuildSettingsOverlay()
+    {
+        GameObject canvasObject = new GameObject("Shared Settings Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        Canvas settingsCanvas = canvasObject.GetComponent<Canvas>();
+        settingsCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        settingsCanvas.sortingOrder = 500;
+
+        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1080f, 1920f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        settingsOverlay = new GameObject("Settings Overlay", typeof(RectTransform), typeof(Image), typeof(Button));
+        settingsOverlay.transform.SetParent(canvasObject.transform, false);
+        StretchToParent(settingsOverlay.GetComponent<RectTransform>());
+        Image dimmer = settingsOverlay.GetComponent<Image>();
+        dimmer.color = new Color(0.055f, 0.065f, 0.06f, 0.76f);
+        Button dimmerButton = settingsOverlay.GetComponent<Button>();
+        dimmerButton.targetGraphic = dimmer;
+        dimmerButton.transition = Selectable.Transition.None;
+        dimmerButton.onClick.AddListener(CloseSettings);
+
+        GameObject panelArtworkObject = new GameObject("Settings Panel Artwork", typeof(RectTransform), typeof(RawImage));
+        panelArtworkObject.transform.SetParent(settingsOverlay.transform, false);
+        RectTransform panelRect = panelArtworkObject.GetComponent<RectTransform>();
+        SetCenteredRect(panelRect, Vector2.zero, new Vector2(900f, 900f));
+        RawImage panelArtwork = panelArtworkObject.GetComponent<RawImage>();
+        panelArtwork.texture = settingsPanelTexture;
+        panelArtwork.raycastTarget = true;
+
+        // The close glyph is part of the supplied artwork; this transparent hit target
+        // makes that printed control interactive without drawing over the design.
+        GameObject closeObject = CreateInvisibleButton("Close Settings", settingsOverlay.transform, new Vector2(260f, 280f), new Vector2(126f, 126f));
+        closeObject.GetComponent<Button>().onClick.AddListener(CloseSettings);
+
+        GameObject toggleObject = new GameObject("Sound Toggle", typeof(RectTransform), typeof(RawImage), typeof(Toggle));
+        toggleObject.transform.SetParent(settingsOverlay.transform, false);
+        RectTransform toggleRect = toggleObject.GetComponent<RectTransform>();
+        SetCenteredRect(toggleRect, new Vector2(215f, 22f), new Vector2(117f, 68f));
+        masterAudioToggleImage = toggleObject.GetComponent<RawImage>();
+        masterAudioToggleImage.raycastTarget = true;
+        masterAudioToggle = toggleObject.GetComponent<Toggle>();
+        masterAudioToggle.targetGraphic = masterAudioToggleImage;
+        masterAudioToggle.graphic = null;
+        masterAudioToggle.transition = Selectable.Transition.None;
+        masterAudioToggle.isOn = PlayerPrefs.GetInt("ForgottenPast.MasterAudio", 1) == 1;
+        masterAudioToggle.onValueChanged.AddListener(OnMasterAudioChanged);
+        UpdateAudioSwitchVisual(masterAudioToggle.isOn);
+
+        GameObject doneObject = new GameObject("Done Settings", typeof(RectTransform), typeof(RawImage), typeof(Button));
+        doneObject.transform.SetParent(settingsOverlay.transform, false);
+        RectTransform doneRect = doneObject.GetComponent<RectTransform>();
+        SetCenteredRect(doneRect, new Vector2(0f, -235f), new Vector2(627f, 117f));
+        RawImage doneArtwork = doneObject.GetComponent<RawImage>();
+        doneArtwork.texture = settingsDoneTexture;
+        doneArtwork.raycastTarget = true;
+        Button doneButton = doneObject.GetComponent<Button>();
+        doneButton.targetGraphic = doneArtwork;
+        doneButton.transition = Selectable.Transition.None;
+        doneButton.onClick.AddListener(CloseSettings);
+
+        settingsOverlay.SetActive(false);
+    }
+
+    private static GameObject CreateInvisibleButton(string objectName, Transform parent, Vector2 position, Vector2 size)
+    {
+        GameObject item = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
+        item.transform.SetParent(parent, false);
+        RectTransform rect = item.GetComponent<RectTransform>();
+        SetCenteredRect(rect, position, size);
+        Image hitImage = item.GetComponent<Image>();
+        hitImage.color = new Color(1f, 1f, 1f, 0f);
+        hitImage.raycastTarget = true;
+        Button button = item.GetComponent<Button>();
+        button.targetGraphic = hitImage;
+        button.transition = Selectable.Transition.None;
+        return item;
+    }
+
+    private static void SetCenteredRect(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
+    private static void StretchToParent(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        rect.localScale = Vector3.one;
+    }
+
+    private void OpenSettings()
+    {
+        if (settingsOverlay != null)
+            settingsOverlay.SetActive(true);
+    }
+
+    private void CloseSettings()
+    {
+        if (settingsOverlay != null)
+            settingsOverlay.SetActive(false);
+    }
+
+    private void OnMasterAudioChanged(bool isOn)
+    {
+        ApplyMasterAudio(isOn);
+        UpdateAudioSwitchVisual(isOn);
+        PlayerPrefs.SetInt("ForgottenPast.MasterAudio", isOn ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    private void UpdateAudioSwitchVisual(bool isOn)
+    {
+        if (masterAudioToggleImage == null)
+            return;
+
+        masterAudioToggleImage.texture = isOn ? settingsToggleOnTexture : settingsToggleOffTexture;
+    }
+
+    private static void ApplyMasterAudio(bool isOn)
+    {
+        AudioListener.volume = isOn ? 1f : 0f;
     }
 }

@@ -720,7 +720,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 193865561}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 805641674}
+        m_TargetAssemblyTypeName: PortalSequenceManager, Assembly-CSharp
+        m_MethodName: ListenToMammoth
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &202442792
 GameObject:
   m_ObjectHideFlags: 0
@@ -1171,10 +1183,29 @@ MonoBehaviour:
   walkSpeed: 0.8
   stopDistance: 1.5
   wanderBeforeCalled: 1
+  portalStartDistance: 6.2
   wanderRadius: 3
   wanderTimer: 3
+  roomWanderRadius: 1.5
+  roomWanderSpeed: 0.18
+  roomWanderPauseMin: 0.5
+  roomWanderPauseMax: 1.2
+  obstacleProbeRadius: 0.3
+  obstacleProbeHeight: 0.65
+  obstacleClearance: 0.2
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
   walkClipName: Mammoth|Mammoth-Move-Fwd
   idleClipName: Mammoth|A - Mammoth-Idle
+  listenCallClipName: Mammoth|Mammoth_new_Call
+  walkingAudio: {fileID: 8300000, guid: b1c59f4d18ec4f52a7168d3492e88a11, type: 3}
+  walkingVolume: 0.85
+  walkingPitch: 0.9
+  arrivalTapHint: {fileID: 2010196906}
+  comingCloserHintImage: {fileID: 1890413505}
+  arrivalHintFlashCount: 3
+  arrivalHintFlashHalfPeriod: 0.25
 --- !u!1 &378053703
 GameObject:
   m_ObjectHideFlags: 0
@@ -1514,6 +1545,7 @@ GameObject:
   - component: {fileID: 530704718}
   - component: {fileID: 530704717}
   - component: {fileID: 530704719}
+  - component: {fileID: 990201012}
   m_Layer: 5
   m_Name: Feed_btn
   m_TagString: Untagged
@@ -1622,6 +1654,21 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &990201012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 530704715}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3becdf629c7a4d379f9141dfff9ae3a5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FeedDragToMammoth
+  mammothInteraction: {fileID: 990201011}
+  holdDuration: 0.45
+  draggedFoodSize: 88
 --- !u!1 &565638358
 GameObject:
   m_ObjectHideFlags: 0
@@ -1979,6 +2026,7 @@ RectTransform:
   - {fileID: 18470258}
   - {fileID: 2035012862}
   - {fileID: 2135763236}
+  - {fileID: 2010196905}
   - {fileID: 2016648327}
   m_Father: {fileID: 826325208}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -2399,6 +2447,7 @@ GameObject:
   - component: {fileID: 805641668}
   - component: {fileID: 805641674}
   - component: {fileID: 805641675}
+  - component: {fileID: 990201011}
   m_Layer: 0
   m_Name: XR Origin
   m_TagString: Untagged
@@ -2473,6 +2522,112 @@ MonoBehaviour:
   m_SerializedLibrary: {fileID: 0}
   m_MaxNumberOfMovingImages: 0
   m_TrackedImagePrefab: {fileID: 0}
+--- !u!114 &805641676
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100004}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 968053edfd89749c48f4ea5d444abf64, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARMeshManager
+  <trackablesChanged>k__BackingField:
+    m_PersistentCalls:
+      m_Calls: []
+  m_MeshPrefab: {fileID: 100002, guid: a5836683f5504e7f83d36742889e06c1, type: 3}
+  m_Density: 0.3
+  m_Normals: 0
+  m_Tangents: 0
+  m_TextureCoordinates: 0
+  m_Colors: 0
+  m_ConcurrentQueueSize: 2
+--- !u!114 &990201011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 805641667}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a3d61ea3f204b91836dc38923dcd713, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MammothInteractionController
+  mammothRoot: {fileID: 326112603}
+  mammothWalk: {fileID: 326112604}
+  grazeClipName: Mammoth|Mammoth-Graze
+  grazeAudio: {fileID: 8300000, guid: 1e36ca46cd8749ea8d1312d162a5d189, type: 3}
+  grazeVolume: 0.8
+  cuddleClipName: Mammoth|Mammoth-Cuddle
+  cuddleAudio: {fileID: 8300000, guid: e10ff32a301844ae85a8f2ec2dc84698, type: 3}
+  cuddleVolume: 0.65
+  headTapRadius: 0.22
+  info1Texture: {fileID: 2800000, guid: 5b17dffc0c015da458915ff365663858, type: 3}
+  info2Texture: {fileID: 2800000, guid: 57abc321ee1906e4eb95b9ef19a2e692, type: 3}
+  moreTexture: {fileID: 2800000, guid: ff13b1e7cad471a409f3680e1136d49e, type: 3}
+  moreClickAudio: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  moreClickVolume: 0.45
+  infoLongPressDuration: 0.55
+  infoWorldUnitsPerPixel: 0.0008
+  infoPanelGap: 0.08
+  infoPanelClearance: 0.12
+  infoPanelHeightOffset: 0.18
+  reactionPanel: {fileID: 2016648326}
+  reactionOpenButton: {fileID: 594586614}
+  footStompOption: {fileID: 1124209915}
+  tuskJabOption: {fileID: 1658135385}
+  tuskSweepOption: {fileID: 1996914911}
+  cuddleOption: {fileID: 1788486151}
+  sleepOption: {fileID: 1583346981}
+  poopOption: {fileID: 1633587997}
+  footStompClipName: Mammoth|Mammoth-Attack-FootStomp-FL
+  tuskJabClipName: Mammoth|Mammoth-Attack-Tusk-Jab
+  tuskSweepClipName: Mammoth|Mammoth-Attack-Tusk-Sweep
+  poopClipName: Mammoth|Mammoth-Poop
+  torpidInClipName: Mammoth|Mammoth-Torpid-In
+  torpidClipName: Mammoth|Mammoth-Torpid
+  torpidOutClipName: Mammoth|Mammoth-Torpid-Out-Tamed
+  footStompAudio: {fileID: 8300000, guid: a1b2c3d4e5f6478899aabbccddeeff01, type: 3}
+  tuskJabAudio: {fileID: 8300000, guid: a1b2c3d4e5f6478899aabbccddeeff02, type: 3}
+  tuskSweepAudio: {fileID: 8300000, guid: a1b2c3d4e5f6478899aabbccddeeff03, type: 3}
+  sleepAudio: {fileID: 8300000, guid: a1b2c3d4e5f6478899aabbccddeeff04, type: 3}
+  poopAudio: {fileID: 8300000, guid: a1b2c3d4e5f6478899aabbccddeeff05, type: 3}
+  reactionAudioVolume: 0.85
+--- !u!1 &100004
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 100005}
+  - component: {fileID: 805641676}
+  m_Layer: 0
+  m_Name: AR Room Meshes
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &100005
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100004}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 10, y: 10, z: 10}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 805641673}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &805641672
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2504,6 +2659,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1092056929}
+  - {fileID: 100005}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &805641674
@@ -2530,6 +2686,17 @@ MonoBehaviour:
   mammothIdleClipName: Idle
   mammothWalkClipName: Walk
   mammothWalkScript: {fileID: 326112604}
+  mammothCallClip: {fileID: 8300000, guid: 79ab821a699d49b0ba63c4a9f6476af2, type: 3}
+  listenCallVolume: 1
+  doorPlacementClip: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  doorPlacementVolume: 0.5
+  pauseAfterCall: 0.35
+  snowfallPrefab: {fileID: 112158, guid: faa016b8b9d3f46989744f35b83082cf, type: 3}
+  snowfallMaterial: {fileID: 2100000, guid: c47163f074b44e1195b67043a3cd2e80, type: 2}
+  snowfallLocalOffset: {x: 0, y: 3, z: 0.45}
+  snowfallRate: 65
+  snowfallParticleSize: 0.1
+  snowfallGravity: 0.04
   flipFacingDirection: 1
   snapToDetectedFloor: 1
   requireWallForSpawn: 1
@@ -3850,7 +4017,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1220340016
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4234,6 +4401,8 @@ GameObject:
   - component: {fileID: 1291179872}
   - component: {fileID: 1291179871}
   - component: {fileID: 1291179870}
+  - component: {fileID: 2080174301}
+  - component: {fileID: 2031308812}
   m_Layer: 0
   m_Name: UI_Manager
   m_TagString: Untagged
@@ -4300,6 +4469,54 @@ MonoBehaviour:
   - {fileID: 960478544}
   - {fileID: 2101328826}
   - {fileID: 606796668}
+  homeBackgroundMusic: {fileID: 8300000, guid: e5d4d3c2b1a0499a8bc7d6e5f4a3210, type: 3}
+  homeMusicVolume: 0.7
+  homePageIndex: 1
+  settingsPanelTexture: {fileID: 2800000, guid: 31d744a739002c64bb3496af3bae76e5, type: 3}
+  settingsToggleOnTexture: {fileID: 2800000, guid: d45cd0e123ff9fe4cacdf170a698867c, type: 3}
+  settingsToggleOffTexture: {fileID: 2800000, guid: 1e24e577e8cf8134491fa3ea873d7268, type: 3}
+  settingsDoneTexture: {fileID: 2800000, guid: 745310a0faf803f40ac1255f393970f1, type: 3}
+--- !u!114 &2080174301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291179869}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c8e4bd10258407bb8b1174db969f6ad, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MammothScaleToggle
+  mammoth: {fileID: 326112603}
+  zoomOutButton: {fileID: 2035012863}
+  zoomInButton: {fileID: 2135763237}
+  compactScaleMultiplier: 0.2
+--- !u!114 &2031308812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291179869}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68ca947152fa4e39ab00780858e072d2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonClickSound
+  navigationClick: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  discoveryClick: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  interactionClick: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  zoomClick: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}
+  volume: 0.45
+  landingCtaButton: {fileID: 1220340017}
+  meetCreatureButton: {fileID: 1296430566}
+  portalPlaceButton: {fileID: 415760937}
+  scanPortalButtons:
+  - {fileID: 293491597}
+  - {fileID: 970356980}
+  zoomOutButton: {fileID: 2035012863}
+  zoomInButton: {fileID: 2135763237}
 --- !u!4 &1291179872
 Transform:
   m_ObjectHideFlags: 0
@@ -5967,7 +6184,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1652617329
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5982,10 +6199,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1663476138}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.24548757, y: 0.13828833}
-  m_AnchorMax: {x: 0.73700005, y: 0.18758585}
-  m_AnchoredPosition: {x: 3.5, y: -4.5}
-  m_SizeDelta: {x: 3, y: 7}
+  m_AnchorMin: {x: 0.24548757, y: 0.129135}
+  m_AnchorMax: {x: 0.73700005, y: 0.18072085}
+  m_AnchoredPosition: {x: 3.5, y: 47.3}
+  m_SizeDelta: {x: 3, y: 5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1652617330
 MonoBehaviour:
@@ -6179,7 +6396,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1660640365
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6194,10 +6411,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1663476138}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.261, y: 0.13828833}
-  m_AnchorMax: {x: 0.73700005, y: 0.18758585}
-  m_AnchoredPosition: {x: 0.5, y: 18.5}
-  m_SizeDelta: {x: 9, y: 7}
+  m_AnchorMin: {x: 0.24548757, y: 0.129135}
+  m_AnchorMax: {x: 0.73700005, y: 0.18072085}
+  m_AnchoredPosition: {x: 3.5, y: 47.3}
+  m_SizeDelta: {x: 3, y: 5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1660640366
 MonoBehaviour:
@@ -6311,6 +6528,7 @@ GameObject:
   - component: {fileID: 1663476140}
   - component: {fileID: 1663476139}
   - component: {fileID: 1663476141}
+  - component: {fileID: 2094407151}
   m_Layer: 5
   m_Name: 'Page_Landing '
   m_TagString: Untagged
@@ -6402,6 +6620,30 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2094407151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1663476137}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5eb438fe018d4881886ab43ec35fcf9f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LandingSequence
+  messages:
+  - {fileID: 1804145184}
+  - {fileID: 1660640366}
+  - {fileID: 1652617330}
+  continueButton: {fileID: 1220340017}
+  backgroundMusicClip: {fileID: 8300000, guid: 8a45bf8c15f0485b9cc201d39dfe53b2, type: 3}
+  backgroundMusicVolume: 0.4
+  logoLeadIn: 1.4
+  fadeInDuration: 0.75
+  messageHoldDuration: 2.5
+  fadeOutDuration: 0.65
+  ctaFadeInDuration: 0.6
 --- !u!1 &1693596120
 GameObject:
   m_ObjectHideFlags: 0
@@ -7045,7 +7287,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1804145183
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7182,7 +7424,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1890413504
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7597,7 +7839,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2010196905
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7610,7 +7852,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2101328827}
+  m_Father: {fileID: 606796669}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
@@ -7627,11 +7869,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -7893,7 +8135,6 @@ RectTransform:
   - {fileID: 220880053}
   - {fileID: 1693596121}
   - {fileID: 1890413504}
-  - {fileID: 2010196905}
   m_Father: {fileID: 826325208}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -8110,7 +8351,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2135763236
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8671,3 +8912,11 @@ SceneRoots:
   - {fileID: 1934712282}
   - {fileID: 1932068422}
   - {fileID: 1415449566140267811}
+
+
+
+
+
+
+
+
