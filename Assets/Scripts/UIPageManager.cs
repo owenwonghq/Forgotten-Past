@@ -77,6 +77,12 @@ public class UIPageManager : MonoBehaviour
             homeMusicSource.Stop();
     }
 
+    public bool IsPageActive(int pageIndex)
+    {
+        return pages != null && pageIndex >= 0 && pageIndex < pages.Count &&
+               pages[pageIndex] != null && pages[pageIndex].activeSelf;
+    }
+
     // Convenient helper to wire up any "Next" or "Continue" button
     public void NextPage()
     {
