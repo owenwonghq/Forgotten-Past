@@ -47,6 +47,13 @@ public class PortalSequenceManager : MonoBehaviour
     [Tooltip("Drag realistic_mammoth_3d_model here to link PortalMammothWalk")]
     public PortalMammothWalk mammothWalkScript;
 
+    [Header("Spinosaurus Portal Setup")]
+    public PortalSpinosaurusWalk spinosaurusWalkScript;
+    public Renderer portalHabitatRenderer;
+    public Material mammothEnvironmentMaterial;
+    public Material spinosaurusHabitatMaterial;
+    public AudioClip spinosaurusCallClip;
+
     [Header("Mammoth Call Audio")]
     [Tooltip("Played from the Sound button before the mammoth begins walking out")]
     public AudioClip mammothCallClip;
@@ -93,6 +100,7 @@ public class PortalSequenceManager : MonoBehaviour
     private Pose latestWallPose;
     private UnityEngine.UI.Button uiButtonComponent;
     private AudioSource mammothCallAudioSource;
+    private bool spinosaurusSelected;
 
     void Awake()
     {
@@ -128,6 +136,7 @@ public class PortalSequenceManager : MonoBehaviour
         if (portalRoot != null) portalRoot.gameObject.SetActive(false);
         if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);
         if (callMammothButton != null) callMammothButton.SetActive(false);
+        ConfigureSelectedAnimal();
     }
 
     void Update()
@@ -262,6 +271,31 @@ public class PortalSequenceManager : MonoBehaviour
         }
     }
 
+    public void SetSelectedAnimal(bool selectSpinosaurus)
+    {
+        spinosaurusSelected = selectSpinosaurus;
+        ConfigureSelectedAnimal();
+    }
+
+    private void ConfigureSelectedAnimal()
+    {
+        if (mammothWalkScript != null)
+        {
+            mammothWalkScript.enabled = false;
+            mammothWalkScript.gameObject.SetActive(!spinosaurusSelected);
+        }
+        if (spinosaurusWalkScript != null)
+        {
+            spinosaurusWalkScript.enabled = false;
+            spinosaurusWalkScript.gameObject.SetActive(spinosaurusSelected);
+        }
+        if (portalHabitatRenderer != null)
+        {
+            Material habitat = spinosaurusSelected ? spinosaurusHabitatMaterial : mammothEnvironmentMaterial;
+            if (habitat != null) portalHabitatRenderer.sharedMaterial = habitat;
+        }
+    }
+
     private void OpenDoorAndIdleMammoth()
     {
         isDoorOpened = true;
@@ -272,12 +306,16 @@ public class PortalSequenceManager : MonoBehaviour
         }
 
         // --- THE FIX: Enable wandering logic as soon as the door opens ---
-        if (mammothWalkScript != null)
+        if (spinosaurusSelected)
+        {
+            if (spinosaurusWalkScript != null) spinosaurusWalkScript.enabled = true;
+        }
+        else if (mammothWalkScript != null)
         {
             mammothWalkScript.enabled = true;
         }
 
-        StartSnowfallEffect();
+        if (!spinosaurusSelected) StartSnowfallEffect();
 
         if (callMammothButton != null)
             callMammothButton.SetActive(true);
@@ -374,12 +412,17 @@ public class PortalSequenceManager : MonoBehaviour
 
     private IEnumerator PlayCallThenWalk()
     {
-        if (mammothCallAudioSource != null && mammothCallClip != null)
+        AudioClip selectedCall = spinosaurusSelected ? spinosaurusCallClip : mammothCallClip;
+        if (mammothCallAudioSource != null && selectedCall != null)
         {
             mammothCallAudioSource.Stop();
-            mammothCallAudioSource.clip = mammothCallClip;
+            mammothCallAudioSource.clip = selectedCall;
             mammothCallAudioSource.Play();
-            yield return new WaitForSeconds(mammothCallClip.length);
+            yield return new WaitForSeconds(selectedCall.length);
+        }
+        else if (selectedCall == null)
+        {
+            Debug.LogWarning("The selected animal call clip is not assigned.", this);
         }
 
         if (pauseAfterCall > 0f)
@@ -389,7 +432,15 @@ public class PortalSequenceManager : MonoBehaviour
             callMammothButton.SetActive(false);
 
         // The call has finished; only now start the mammoth's walk out animation.
-        if (mammothWalkScript != null)
+        if (spinosaurusSelected)
+        {
+            if (spinosaurusWalkScript != null)
+            {
+                spinosaurusWalkScript.enabled = true;
+                spinosaurusWalkScript.BeginApproach();
+            }
+        }
+        else if (mammothWalkScript != null)
         {
             mammothWalkScript.enabled = true;
             mammothWalkScript.CallMammoth();
@@ -401,10 +452,35 @@ public class PortalSequenceManager : MonoBehaviour
     /// <summary>Replays the mammoth call and matching one-shot animation from the interaction page.</summary>
     public void ListenToMammoth()
     {
-        if (!isMammothCalled || !isDoorOpened || isListenActionPlaying || mammothWalkScript == null)
+        if (!isMammothCalled || !isDoorOpened || isListenActionPlaying)
             return;
-
+        if (spinosaurusSelected)
+        {
+            if (spinosaurusWalkScript == null) return;
+            StartCoroutine(PlaySelectedListenAction());
+            return;
+        }
+        if (mammothWalkScript == null) return;
         StartCoroutine(PlayListenAction());
+    }
+
+    private IEnumerator PlaySelectedListenAction()
+    {
+        isListenActionPlaying = true;
+        float animationLength = 0f;
+        AudioClip selectedCall = spinosaurusCallClip;
+        SpinosaurusInteractionController interaction = FindFirstObjectByType<SpinosaurusInteractionController>();
+        bool handledByInteraction = interaction != null && interaction.PlayListenReaction(out animationLength);
+        if (!handledByInteraction && spinosaurusWalkScript != null)
+        {
+            animationLength = spinosaurusWalkScript.PlayReactionSequence(new[] { "angry_movement1" })
+                ? spinosaurusWalkScript.GetReactionDuration("angry_movement1") : 0f;
+        }
+        if (!handledByInteraction && mammothCallAudioSource != null && selectedCall != null)
+            mammothCallAudioSource.PlayOneShot(selectedCall, listenCallVolume);
+        float audioLength = selectedCall != null ? selectedCall.length : 0f;
+        yield return new WaitForSeconds(Mathf.Max(animationLength, audioLength));
+        isListenActionPlaying = false;
     }
 
     private IEnumerator PlayListenAction()

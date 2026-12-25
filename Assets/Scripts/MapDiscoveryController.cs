@@ -15,6 +15,7 @@ public class MapDiscoveryController : MonoBehaviour
     [SerializeField] private ARTrackedImageManager trackedImageManager;
     [SerializeField] private UIPageManager pageManager;
     [SerializeField] private Texture2D mammothQuestionMarkTexture;
+    [SerializeField] private Texture2D spinosaurusQuestionMarkTexture;
     [SerializeField] private Button scanButton;
     [SerializeField] private GameObject scanningIndicator;
     [SerializeField, Min(0)] private int mapScanPageIndex = 2;
@@ -25,9 +26,12 @@ public class MapDiscoveryController : MonoBehaviour
     [Tooltip("Positive X is the right side of the landscape map; positive Y points toward its upper edge.")]
     [SerializeField] private Vector2 mapPosition = new Vector2(0.31f, 0.28f);
     [SerializeField, Min(0.01f)] private float clueWidth = 0.045f;
+    [Tooltip("Lower-left lake area of the landscape map.")]
+    [SerializeField] private Vector2 spinosaurusMapPosition = new Vector2(-0.27f, -0.25f);
+    [SerializeField, Min(0.01f)] private float spinosaurusClueWidth = 0.045f;
     [SerializeField] private float surfaceOffset = 0.002f;
 
-    private readonly Dictionary<TrackableId, GameObject> clues = new Dictionary<TrackableId, GameObject>();
+    private readonly Dictionary<TrackableId, List<GameObject>> clues = new Dictionary<TrackableId, List<GameObject>>();
     private Camera arCamera;
     private bool openedPortalPlacement;
     private bool hasMapTracking;
@@ -67,8 +71,9 @@ public class MapDiscoveryController : MonoBehaviour
             clueRevealCountdown = 0f;
             if (scanButton != null) scanButton.interactable = false;
             if (scanningIndicator != null) scanningIndicator.SetActive(false);
-            foreach (GameObject clue in clues.Values)
-                if (clue != null) clue.SetActive(false);
+            foreach (List<GameObject> clueSet in clues.Values)
+                foreach (GameObject clue in clueSet)
+                    if (clue != null) clue.SetActive(false);
             return;
         }
 
@@ -120,10 +125,14 @@ public class MapDiscoveryController : MonoBehaviour
             return;
 
         Ray ray = arCamera.ScreenPointToRay(screenPosition);
-        if (Physics.Raycast(ray, out RaycastHit hit, 20f) && hit.collider.GetComponentInParent<MapClueTapTarget>() != null)
+        if (Physics.Raycast(ray, out RaycastHit hit, 20f))
         {
-            OpenPortalPlacement();
-            return;
+            MapClueTapTarget target = hit.collider.GetComponentInParent<MapClueTapTarget>();
+            if (target != null)
+            {
+                OpenPortalPlacement(target.isSpinosaurus);
+                return;
+            }
         }
 
     }
@@ -138,9 +147,10 @@ public class MapDiscoveryController : MonoBehaviour
 
         foreach (KeyValuePair<TrackableId, ARTrackedImage> item in changes.removed)
         {
-            if (clues.TryGetValue(item.Key, out GameObject clue))
+            if (clues.TryGetValue(item.Key, out List<GameObject> clueSet))
             {
-                Destroy(clue);
+                foreach (GameObject clue in clueSet)
+                    if (clue != null) Destroy(clue);
                 clues.Remove(item.Key);
             }
         }
@@ -154,43 +164,59 @@ public class MapDiscoveryController : MonoBehaviour
         if (!string.Equals(image.referenceImage.name, "ForgottenPastMap", System.StringComparison.OrdinalIgnoreCase))
             return;
 
-        if (!clues.TryGetValue(image.trackableId, out GameObject clue) && mammothQuestionMarkTexture != null)
+        if (!clues.TryGetValue(image.trackableId, out List<GameObject> clueSet))
         {
-            clue = new GameObject("Map Clue - Mammoth ?");
+            clueSet = new List<GameObject>();
+            clues.Add(image.trackableId, clueSet);
+        }
+
+        CreateOrUpdateMapClue(image, clueSet, 0, "Mammoth", mammothQuestionMarkTexture, mapPosition, clueWidth);
+        CreateOrUpdateMapClue(image, clueSet, 1, "Spinosaurus", spinosaurusQuestionMarkTexture, spinosaurusMapPosition, spinosaurusClueWidth);
+
+        bool scanPageVisible = pageManager == null || pageManager.IsPageActive(mapScanPageIndex);
+        foreach (GameObject clue in clueSet)
+            if (clue != null)
+                clue.SetActive(scanPageVisible && mapClueReady && image.trackingState == TrackingState.Tracking);
+    }
+
+    private void CreateOrUpdateMapClue(ARTrackedImage image, List<GameObject> clueSet, int index, string animalName, Texture2D texture, Vector2 position, float requestedWidth)
+    {
+        if (texture == null)
+            return;
+
+        while (clueSet.Count <= index)
+            clueSet.Add(null);
+
+        GameObject clue = clueSet[index];
+        if (clue == null)
+        {
+            clue = new GameObject("Map Clue - " + animalName + " ?");
             clue.transform.SetParent(image.transform, false);
 
             SpriteRenderer renderer = clue.AddComponent<SpriteRenderer>();
             renderer.sprite = Sprite.Create(
-                mammothQuestionMarkTexture,
-                new Rect(0f, 0f, mammothQuestionMarkTexture.width, mammothQuestionMarkTexture.height),
+                texture,
+                new Rect(0f, 0f, texture.width, texture.height),
                 new Vector2(0.5f, 0.5f),
-                mammothQuestionMarkTexture.width / clueWidth);
+                texture.width / requestedWidth);
             renderer.sortingOrder = 20;
-
             BoxCollider box = clue.AddComponent<BoxCollider>();
             box.isTrigger = false;
-            clue.AddComponent<MapClueTapTarget>();
-            clues.Add(image.trackableId, clue);
+            MapClueTapTarget tapTarget = clue.AddComponent<MapClueTapTarget>();
+            tapTarget.isSpinosaurus = animalName == "Spinosaurus";
+            clueSet[index] = clue;
         }
 
-        if (clue == null)
-            return;
-
-        bool scanPageVisible = pageManager == null || pageManager.IsPageActive(mapScanPageIndex);
-        clue.SetActive(scanPageVisible && mapClueReady && image.trackingState == TrackingState.Tracking);
-        if (image.trackingState != TrackingState.Tracking)
-            return;
-
-        float width = Mathf.Min(clueWidth, image.size.x * 0.32f);
-        float height = width * mammothQuestionMarkTexture.height / (float)mammothQuestionMarkTexture.width;
-        clue.transform.localPosition = new Vector3(mapPosition.x * image.size.x, mapPosition.y * image.size.y, -surfaceOffset);
+        float width = Mathf.Min(requestedWidth, image.size.x * 0.32f);
+        float height = width * texture.height / (float)texture.width;
+        clue.transform.localPosition = new Vector3(position.x * image.size.x, position.y * image.size.y, -surfaceOffset);
         clue.transform.localRotation = Quaternion.identity;
         clue.transform.localScale = Vector3.one;
         BoxCollider collider = clue.GetComponent<BoxCollider>();
         collider.size = new Vector3(width, height, Mathf.Max(0.01f, surfaceOffset * 4f));
     }
 
-    private void OpenPortalPlacement()
+    private void OpenPortalPlacement(bool spinosaurusSelected)
     {
         if (pageManager == null)
         {
@@ -199,11 +225,12 @@ public class MapDiscoveryController : MonoBehaviour
         }
 
         openedPortalPlacement = true;
-        foreach (GameObject clue in clues.Values)
-        {
-            if (clue != null)
-                clue.SetActive(false);
-        }
+        PortalSequenceManager sequence = FindFirstObjectByType<PortalSequenceManager>();
+        if (sequence != null) sequence.SetSelectedAnimal(spinosaurusSelected);
+        foreach (List<GameObject> clueSet in clues.Values)
+            foreach (GameObject clue in clueSet)
+                if (clue != null)
+                    clue.SetActive(false);
         pageManager.ShowPage(portalPlacementPageIndex);
     }
 
@@ -213,7 +240,7 @@ public class MapDiscoveryController : MonoBehaviour
         if (!mapClueReady)
             return;
 
-        OpenPortalPlacement();
+        OpenPortalPlacement(false);
     }
 
     private static bool WasPressedThisFrame()
@@ -232,4 +259,8 @@ public class MapDiscoveryController : MonoBehaviour
     }
 }
 
-public sealed class MapClueTapTarget : MonoBehaviour { }
+public sealed class MapClueTapTarget : MonoBehaviour { public bool isSpinosaurus; }
+
+
+
+
