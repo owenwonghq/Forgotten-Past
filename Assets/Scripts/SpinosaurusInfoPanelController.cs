@@ -48,6 +48,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private const float PointerMoveSlop = 42f;
     private const float MinScaleMultiplier = 0.4f;
     private const float MaxScaleMultiplier = 2.5f;
+    private const float MoreButtonHitScale = 1.5f;
 
     private void Awake()
     {
@@ -154,9 +155,9 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             UpdatePartInfoTransform();
             return;
         }
-        Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        // Match the Mammoth world-space panel: keep the artwork square to the
+        // phone camera rather than inheriting a tilt from the animal's axes.
+        infoCanvas.transform.rotation = Camera.main.transform.rotation;
         UpdatePartInfoTransform();
     }
 
@@ -335,9 +336,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         Vector3 anchorPosition = partInfoAnchor != null ? partInfoAnchor.TransformPoint(partInfoLocalPosition) : spinosaurus.transform.position;
         Transform view = Camera.main.transform;
         partInfoCanvas.transform.position = anchorPosition + view.up * 0.18f + view.forward * 0.025f;
-        Vector3 faceCamera = view.position - partInfoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            partInfoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        partInfoCanvas.transform.rotation = view.rotation;
     }
 
     private void HidePartInfo()
@@ -407,6 +406,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         if (info4Image == null) return;
         bool wasAlreadyShown = info4Image.gameObject.activeSelf;
         info4Image.gameObject.SetActive(true);
+        info4Image.transform.SetAsLastSibling();
         if (!wasAlreadyShown && moreClickAudio != null) clickAudioSource.PlayOneShot(moreClickAudio, moreClickVolume);
     }
 
@@ -434,9 +434,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         float panelWidth = (info3Texture.width + info4Texture.width) * worldUnitsPerPixel + panelGap;
         infoCanvas.transform.position = bounds.center + side * (sideExtent + panelClearance + panelWidth * 0.5f) +
                                         Vector3.up * panelHeightOffset + root.forward * 0.04f;
-        Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        infoCanvas.transform.rotation = Camera.main.transform.rotation;
     }
 
     private void CreateInfoCanvas()
@@ -464,7 +462,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         moreRect.anchorMax = new Vector2(1f, 0f);
         moreRect.pivot = new Vector2(1f, 0f);
         moreRect.anchoredPosition = new Vector2(-18f, 18f);
-        moreRect.sizeDelta = new Vector2(moreTexture.width, moreTexture.height);
+        moreRect.sizeDelta = new Vector2(moreTexture.width, moreTexture.height) * MoreButtonHitScale;
         moreButtonRect = moreRect;
         Button moreButton = moreImage.gameObject.AddComponent<Button>();
         moreButton.transition = Selectable.Transition.None;
