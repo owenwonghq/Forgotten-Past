@@ -297,6 +297,7 @@ public class PortalSequenceManager : MonoBehaviour
         {
             spinosaurusWalkScript.enabled = false;
             spinosaurusWalkScript.gameObject.SetActive(spinosaurusSelected);
+            spinosaurusWalkScript.SetPortalActorVisible(spinosaurusSelected && isDoorOpened);
         }
         if (portalHabitatRenderer != null)
         {
@@ -317,7 +318,11 @@ public class PortalSequenceManager : MonoBehaviour
         // --- THE FIX: Enable wandering logic as soon as the door opens ---
         if (spinosaurusSelected)
         {
-            if (spinosaurusWalkScript != null) spinosaurusWalkScript.enabled = true;
+            if (spinosaurusWalkScript != null)
+            {
+                spinosaurusWalkScript.SetPortalActorVisible(true);
+                spinosaurusWalkScript.enabled = true;
+            }
         }
         else if (mammothWalkScript != null)
         {

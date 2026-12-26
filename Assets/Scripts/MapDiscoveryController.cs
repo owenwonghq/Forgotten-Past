@@ -68,13 +68,18 @@ public class MapDiscoveryController : MonoBehaviour
         bool scanPageVisible = pageManager != null && pageManager.IsPageActive(mapScanPageIndex);
         if (!scanPageVisible)
         {
+            openedPortalPlacement = false;
             hasMapTracking = false;
             mapDetectionStarted = false;
             mapClueReady = false;
             mapCluesLatched = false;
             clueRevealCountdown = 0f;
             lastMapTrackingTime = float.NegativeInfinity;
-            if (scanButton != null) scanButton.interactable = false;
+            if (scanButton != null)
+            {
+                scanButton.interactable = false;
+                scanButton.gameObject.SetActive(true);
+            }
             if (scanningIndicator != null) scanningIndicator.SetActive(false);
             foreach (List<GameObject> clueSet in clues.Values)
                 foreach (GameObject clue in clueSet)
@@ -124,8 +129,13 @@ public class MapDiscoveryController : MonoBehaviour
             foreach (ARTrackedImage image in trackedImageManager.trackables)
                 CreateOrUpdateClue(image);
 
+        // The two detected animal markers are now the choices. Hide the old
+        // generic Scan button so it cannot clear the latched clues by mistake.
         if (scanButton != null)
-            scanButton.interactable = mapClueReady;
+        {
+            scanButton.interactable = false;
+            scanButton.gameObject.SetActive(!mapClueReady);
+        }
         if (scanningIndicator != null)
             scanningIndicator.SetActive(hasMapTracking && !mapClueReady);
 
@@ -240,7 +250,16 @@ public class MapDiscoveryController : MonoBehaviour
 
         float width = Mathf.Min(requestedWidth, image.size.x * 0.32f);
         float height = width * texture.height / (float)texture.width;
-        clue.transform.localPosition = new Vector3(position.x * image.size.x, position.y * image.size.y, -surfaceOffset);
+        Camera view = arCamera != null ? arCamera : Camera.main;
+        float visibleSide = 1f;
+        if (view != null)
+        {
+            visibleSide = Vector3.Dot(image.transform.forward, view.transform.position - image.transform.position) >= 0f ? 1f : -1f;
+            clue.GetComponent<SpriteRenderer>().flipX = visibleSide < 0f;
+        }
+        // ARTrackedImage's local XY plane is the printed surface. Put the sprite just
+        // above that surface so it stays flat on the map and is not hidden by it.
+        clue.transform.localPosition = new Vector3(position.x * image.size.x, position.y * image.size.y, surfaceOffset * visibleSide);
         clue.transform.localRotation = Quaternion.identity;
         clue.transform.localScale = Vector3.one;
         BoxCollider collider = clue.GetComponent<BoxCollider>();
@@ -265,13 +284,12 @@ public class MapDiscoveryController : MonoBehaviour
         pageManager.ShowPage(portalPlacementPageIndex);
     }
 
-    /// <summary>Called by the Scan button after the map image is being tracked.</summary>
+    /// <summary>The detected animal markers are the choices; keep them latched until one is selected.</summary>
     public void OnScanButtonClicked()
     {
-        if (!mapClueReady)
-            return;
-
-        OpenPortalPlacement(false);
+        // Detection starts automatically while this page is open. Once detected,
+        // the user taps either animal marker directly; leaving and reopening this
+        // page starts a fresh scan.
     }
 
     private static bool WasPressedThisFrame()

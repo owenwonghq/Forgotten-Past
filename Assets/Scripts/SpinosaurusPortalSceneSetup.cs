@@ -81,7 +81,7 @@ public static class SpinosaurusPortalSceneSetup
         SerializedObject sequence = new SerializedObject(manager);
         Ref(sequence, "spinosaurusWalkScript", walker);
         Ref(sequence, "portalHabitatRenderer", habitatRenderer);
-        Ref(sequence, "mammothEnvironmentMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/PortalWorld_Mat.mat"));
+        Ref(sequence, "mammothEnvironmentMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/PortalSky_Mat.mat"));
         Ref(sequence, "spinosaurusHabitatMaterial", river);
         Ref(sequence, "spinosaurusCallClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Spinosaurus_Call_Original.wav"));
         Ref(sequence, "mammothNameSprite", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI_Figma/Top panel/Name_bar.png"));

@@ -42,6 +42,8 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
 
     private Animator animator;
     private AudioSource footsteps;
+    private Renderer[] actorRenderers;
+    private bool[] originalForceRenderingOff;
     private string currentState;
     private Coroutine interactionRoutine;
     private bool stopSillyRequested, isSillyWalking;
@@ -55,6 +57,10 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
     {
         animator = GetComponentInChildren<Animator>(true);
         if (animator != null) animator.applyRootMotion = false;
+        actorRenderers = GetComponentsInChildren<Renderer>(true);
+        originalForceRenderingOff = new bool[actorRenderers.Length];
+        for (int i = 0; i < actorRenderers.Length; i++)
+            originalForceRenderingOff[i] = actorRenderers[i] != null && actorRenderers[i].forceRenderingOff;
         footsteps = GetComponent<AudioSource>();
         if (footsteps == null) footsteps = gameObject.AddComponent<AudioSource>();
         footsteps.playOnAwake = false;
@@ -66,6 +72,22 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
         footsteps.volume = walkingVolume;
         footsteps.pitch = walkingPitch;
         footsteps.clip = walkingClip;
+    }
+
+    /// <summary>Hides the model behind the closed door without disabling its bounds or animator.</summary>
+    public void SetPortalActorVisible(bool visible)
+    {
+        if (actorRenderers == null) actorRenderers = GetComponentsInChildren<Renderer>(true);
+        if (originalForceRenderingOff == null)
+        {
+            originalForceRenderingOff = new bool[actorRenderers.Length];
+            for (int i = 0; i < actorRenderers.Length; i++)
+                originalForceRenderingOff[i] = actorRenderers[i] != null && actorRenderers[i].forceRenderingOff;
+        }
+
+        for (int i = 0; i < actorRenderers.Length; i++)
+            if (actorRenderers[i] != null)
+                actorRenderers[i].forceRenderingOff = !visible || originalForceRenderingOff[i];
     }
 
     private void OnEnable()

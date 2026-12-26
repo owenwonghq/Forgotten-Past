@@ -1,10 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>Spinosaurus-only fish drag feeding and full-size/compact-size controls.</summary>
@@ -17,6 +19,7 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
     [SerializeField] private Button zoomInButton;
     [SerializeField] private FeedDragToMammoth mammothFeedDrag;
     [SerializeField] private MammothScaleToggle mammothScaleToggle;
+    [SerializeField, Min(1f)] private float realWorldLengthMeters = 12f;
     [SerializeField, Range(0.05f, 0.8f)] private float compactScaleMultiplier = 0.2f;
     [SerializeField, Min(0.15f)] private float holdDuration = 0.45f;
     [SerializeField, Min(24f)] private float draggedFishSize = 88f;
@@ -35,7 +38,10 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
     private Canvas rootCanvas;
     private Sprite mammothFeedSprite;
     private Vector3 originalLocalScale;
+    private Vector3 fullSizeLocalScale;
+    private bool fullSizeScaleCached;
     private Sprite[] originalReactionSprites;
+    private bool[] originalReactionPreserveAspect;
     private Button[] reactionButtons;
     private UnityAction[] spinosaurusReactionActions;
     private UnityAction[] mammothReactionActions;
@@ -101,12 +107,23 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
                 mammothZoomListenersSuspended = true;
             }
             SuspendMammothReactionCallbacks(true);
+            if (zoomOutButton != null)
+            {
+                zoomOutButton.onClick.RemoveListener(ZoomOut);
+                zoomOutButton.onClick.AddListener(ZoomOut);
+            }
+            if (zoomInButton != null)
+            {
+                zoomInButton.onClick.RemoveListener(ZoomIn);
+                zoomInButton.onClick.AddListener(ZoomIn);
+            }
             if (reactionOpenButton != null)
             {
                 reactionOpenButton.onClick.RemoveListener(OpenSpinosaurusReactionPanel);
                 reactionOpenButton.onClick.AddListener(OpenSpinosaurusReactionPanel);
             }
             ApplyReactionSprites(true);
+            CacheFullSizeScale();
             isCompact = false;
             ApplySpinosaurusScale();
         }
@@ -114,6 +131,8 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
         {
             if (spinosaurus != null) spinosaurus.transform.localScale = originalLocalScale;
             isCompact = false;
+            if (zoomOutButton != null) zoomOutButton.onClick.RemoveListener(ZoomOut);
+            if (zoomInButton != null) zoomInButton.onClick.RemoveListener(ZoomIn);
             if (reactionOpenButton != null) reactionOpenButton.onClick.RemoveListener(OpenSpinosaurusReactionPanel);
             if (reactionPanel != null) reactionPanel.SetActive(false);
             ApplyReactionSprites(false);
@@ -182,7 +201,38 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
 
     private void ApplySpinosaurusScale()
     {
-        if (spinosaurus != null) spinosaurus.transform.localScale = originalLocalScale * (isCompact ? compactScaleMultiplier : 1f);
+        if (spinosaurus == null) return;
+        if (!fullSizeScaleCached) CacheFullSizeScale();
+        spinosaurus.transform.localScale = fullSizeLocalScale * (isCompact ? compactScaleMultiplier : 1f);
+    }
+
+    private void CacheFullSizeScale()
+    {
+        if (fullSizeScaleCached || spinosaurus == null) return;
+        originalLocalScale = spinosaurus.transform.localScale;
+
+        Renderer[] renderers = spinosaurus.GetComponentsInChildren<Renderer>(true);
+        bool found = false;
+        Bounds bounds = default;
+        foreach (Renderer item in renderers)
+        {
+            if (item == null) continue;
+            if (!found) { bounds = item.bounds; found = true; }
+            else bounds.Encapsulate(item.bounds);
+        }
+
+        float currentLength = found ? Mathf.Max(bounds.size.x, bounds.size.z) : 0f;
+        float fullSizeMultiplier = currentLength > 0.01f
+            ? Mathf.Clamp(realWorldLengthMeters / currentLength, 1f, 40f)
+            : 1f;
+        fullSizeLocalScale = originalLocalScale * fullSizeMultiplier;
+
+        float mammothCompactHeight = mammothScaleToggle != null ? mammothScaleToggle.GetCompactWorldHeight() : 0f;
+        float fullHeight = found ? bounds.size.y * fullSizeMultiplier : 0f;
+        if (mammothCompactHeight > 0.01f && fullHeight > 0.01f)
+            compactScaleMultiplier = Mathf.Clamp(mammothCompactHeight / fullHeight, 0.05f, 0.8f);
+
+        fullSizeScaleCached = true;
     }
 
     private void UpdateZoomButtons()
@@ -196,6 +246,7 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
         int count = reactionOptions != null ? reactionOptions.Length : 0;
         reactionButtons = new Button[count];
         originalReactionSprites = new Sprite[count];
+        originalReactionPreserveAspect = new bool[count];
         spinosaurusReactionActions = new UnityAction[count];
         mammothReactionActions = new UnityAction[count];
         for (int i = 0; i < count; i++)
@@ -203,7 +254,11 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
             GameObject option = reactionOptions[i];
             if (option == null) continue;
             Image image = option.GetComponent<Image>();
-            if (image != null) originalReactionSprites[i] = image.sprite;
+            if (image != null)
+            {
+                originalReactionSprites[i] = image.sprite;
+                originalReactionPreserveAspect[i] = image.preserveAspect;
+            }
             Button button = option.GetComponent<Button>();
             if (button == null) button = option.AddComponent<Button>();
             if (button.targetGraphic == null) button.targetGraphic = image;
@@ -237,9 +292,16 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
             Image image = reactionOptions[i].GetComponent<Image>();
             if (image == null) continue;
             if (useSpinosaurus && spinosaurusReactionSprites != null && i < spinosaurusReactionSprites.Length && spinosaurusReactionSprites[i] != null)
+            {
                 image.sprite = spinosaurusReactionSprites[i];
+                image.preserveAspect = true;
+            }
             else if (!useSpinosaurus && originalReactionSprites != null && i < originalReactionSprites.Length)
+            {
                 image.sprite = originalReactionSprites[i];
+                if (originalReactionPreserveAspect != null && i < originalReactionPreserveAspect.Length)
+                    image.preserveAspect = originalReactionPreserveAspect[i];
+            }
         }
     }
 
@@ -335,23 +397,23 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
 
     private void HandleSillyTap()
     {
-        if (spinosaurus == null) return;
-        if (Input.touchCount > 0)
-        {
-            for (int i = 0; i < Input.touchCount; i++)
-            {
-                Touch touch = Input.GetTouch(i);
-                if (touch.phase != TouchPhase.Began) continue;
-                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId)) return;
-                if (spinosaurus.IsScreenPointOverAnimal(touch.position)) StopSillyReaction();
-                return;
-            }
-        }
-        else if (Input.GetMouseButtonDown(0))
-        {
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
-            if (spinosaurus.IsScreenPointOverAnimal(Input.mousePosition)) StopSillyReaction();
-        }
+        UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
+        if (spinosaurus == null || pointer == null || !pointer.press.wasPressedThisFrame) return;
+        Vector2 position = pointer.position.ReadValue();
+        if (IsPointerOverUI(position)) return;
+        if (spinosaurus.IsScreenPointOverAnimal(position)) StopSillyReaction();
+    }
+
+    private static bool IsPointerOverUI(Vector2 position)
+    {
+        if (EventSystem.current == null) return false;
+        PointerEventData data = new PointerEventData(EventSystem.current) { position = position };
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(data, results);
+        for (int i = 0; i < results.Count; i++)
+            if (results[i].gameObject.GetComponentInParent<Selectable>() != null)
+                return true;
+        return false;
     }
 
     private void StopSillyReaction()

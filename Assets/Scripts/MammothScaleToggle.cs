@@ -36,6 +36,29 @@ public sealed class MammothScaleToggle : MonoBehaviour
     public void ZoomOut() => SetCompact(true);
     public void ZoomIn() => SetCompact(false);
 
+    /// <summary>Returns the mammoth's compact rendered height in world units.</summary>
+    public float GetCompactWorldHeight()
+    {
+        if (mammoth == null)
+            return 0f;
+
+        Renderer[] renderers = mammoth.GetComponentsInChildren<Renderer>(true);
+        bool found = false;
+        Bounds bounds = default;
+        foreach (Renderer item in renderers)
+        {
+            if (item == null) continue;
+            if (!found) { bounds = item.bounds; found = true; }
+            else bounds.Encapsulate(item.bounds);
+        }
+        if (!found) return 0f;
+
+        float currentScale = Mathf.Abs(mammoth.localScale.y);
+        float fullScale = Mathf.Abs(originalLocalScale.y);
+        float fullHeight = bounds.size.y * (fullScale / Mathf.Max(currentScale, 0.0001f));
+        return fullHeight * compactScaleMultiplier;
+    }
+
     private void SetCompact(bool compact)
     {
         if (mammoth == null)

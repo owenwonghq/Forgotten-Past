@@ -147,7 +147,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         }
         Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
         UpdatePartInfoTransform();
     }
 
@@ -164,13 +164,17 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
 
     private bool IsPointerOverInfoPanel(Vector2 screenPosition)
     {
-        if (EventSystem.current == null || infoCanvas == null || !infoCanvas.gameObject.activeSelf) return false;
-        PointerEventData data = new PointerEventData(EventSystem.current) { position = screenPosition };
-        List<RaycastResult> results = new List<RaycastResult>();
-        EventSystem.current.RaycastAll(data, results);
-        for (int i = 0; i < results.Count; i++)
-            if (results[i].gameObject.transform.IsChildOf(infoCanvas.transform)) return true;
-        return false;
+        if (infoCanvas == null || !infoCanvas.gameObject.activeSelf) return false;
+        if (EventSystem.current != null)
+        {
+            PointerEventData data = new PointerEventData(EventSystem.current) { position = screenPosition };
+            List<RaycastResult> results = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, results);
+            for (int i = 0; i < results.Count; i++)
+                if (results[i].gameObject.transform.IsChildOf(infoCanvas.transform)) return true;
+        }
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            infoCanvas.transform as RectTransform, screenPosition, Camera.main);
     }
 
     private void InstallBodyPartColliders()
@@ -317,7 +321,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         partInfoCanvas.transform.position = anchorPosition + view.up * 0.18f + view.forward * 0.025f;
         Vector3 faceCamera = view.position - partInfoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            partInfoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            partInfoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
     }
 
     private void HidePartInfo()
@@ -415,7 +419,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
                                         Vector3.up * panelHeightOffset + root.forward * 0.04f;
         Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
     }
 
     private void CreateInfoCanvas()

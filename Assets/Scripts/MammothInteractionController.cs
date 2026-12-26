@@ -239,7 +239,7 @@ public sealed class MammothInteractionController : MonoBehaviour
 
         Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
         UpdatePartInfoTransform();
     }
 
@@ -261,18 +261,22 @@ public sealed class MammothInteractionController : MonoBehaviour
 
     private bool IsPointerOverInfoCanvas(Vector2 screenPosition)
     {
-        if (EventSystem.current == null || infoCanvas == null || !infoCanvas.gameObject.activeSelf)
+        if (infoCanvas == null || !infoCanvas.gameObject.activeSelf)
             return false;
 
-        PointerEventData pointerData = new PointerEventData(EventSystem.current) { position = screenPosition };
-        List<RaycastResult> results = new List<RaycastResult>();
-        EventSystem.current.RaycastAll(pointerData, results);
-        foreach (RaycastResult result in results)
+        if (EventSystem.current != null)
         {
-            if (result.gameObject.transform.IsChildOf(infoCanvas.transform))
-                return true;
+            PointerEventData pointerData = new PointerEventData(EventSystem.current) { position = screenPosition };
+            List<RaycastResult> results = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointerData, results);
+            foreach (RaycastResult result in results)
+            {
+                if (result.gameObject.transform.IsChildOf(infoCanvas.transform))
+                    return true;
+            }
         }
-        return false;
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            infoCanvas.transform as RectTransform, screenPosition, Camera.main);
     }
 
     private void HandleInfoPanelGesture(Vector2 screenPosition)
@@ -503,7 +507,7 @@ public sealed class MammothInteractionController : MonoBehaviour
         partInfoCanvas.transform.position = anchorPosition + view.up * 0.18f + view.forward * 0.025f;
         Vector3 faceCamera = view.position - partInfoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            partInfoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            partInfoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
     }
 
     private void HidePartInfo()
@@ -527,7 +531,7 @@ public sealed class MammothInteractionController : MonoBehaviour
 
         Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
         if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(faceCamera.normalized, Vector3.up);
+            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
     }
 
     private void CreateInfoCanvas()

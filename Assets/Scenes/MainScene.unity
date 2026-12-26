@@ -3047,7 +3047,7 @@ MonoBehaviour:
   mammothWalkScript: {fileID: 326112604}
   spinosaurusWalkScript: {fileID: 403910734}
   portalHabitatRenderer: {fileID: 1622473380}
-  mammothEnvironmentMaterial: {fileID: 2100000, guid: 526a21a2a90f62e4b9f701d9abd23487, type: 2}
+  mammothEnvironmentMaterial: {fileID: 2100000, guid: 0928053e5ce6d9d49a8a4d0481855317, type: 2}
   spinosaurusHabitatMaterial: {fileID: 2100000, guid: 663a99098db75b14d8d17915638feda0, type: 2}
   spinosaurusCallClip: {fileID: 8300000, guid: 17626491e1d0e9b4c8ccf4accf7da8b8, type: 3}
   animalNameLabels:
@@ -4141,6 +4141,7 @@ MonoBehaviour:
   zoomInButton: {fileID: 2135763237}
   mammothFeedDrag: {fileID: 990201012}
   mammothScaleToggle: {fileID: 2080174301}
+  realWorldLengthMeters: 12
   compactScaleMultiplier: 0.2
   holdDuration: 0.45
   draggedFishSize: 88
