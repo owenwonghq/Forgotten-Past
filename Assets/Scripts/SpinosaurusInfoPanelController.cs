@@ -25,6 +25,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private Canvas infoCanvas;
     private RawImage info3Image;
     private RawImage info4Image;
+    private RectTransform moreButtonRect;
     private AudioSource clickAudioSource;
     private SpinosaurusInteractionController interactionController;
     private readonly Dictionary<Collider, BodyPart> bodyPartColliders = new Dictionary<Collider, BodyPart>();
@@ -65,6 +66,14 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         Vector2 screenPosition = Pointer.current.position.ReadValue();
         if (Pointer.current.press.wasPressedThisFrame)
         {
+            // World-space UI raycasts can miss the small More target at an oblique
+            // angle. Match the mammoth panel's rectangle fallback before other UI checks.
+            if (IsPointerOverMoreButton(screenPosition))
+            {
+                ShowInfo4();
+                return;
+            }
+
             if (IsPointerOverSelectableUi(screenPosition))
                 return;
 
@@ -175,6 +184,13 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         }
         return RectTransformUtility.RectangleContainsScreenPoint(
             infoCanvas.transform as RectTransform, screenPosition, Camera.main);
+    }
+
+    private bool IsPointerOverMoreButton(Vector2 screenPosition)
+    {
+        return infoCanvas != null && infoCanvas.gameObject.activeSelf &&
+               info4Image != null && !info4Image.gameObject.activeSelf && moreButtonRect != null &&
+               RectTransformUtility.RectangleContainsScreenPoint(moreButtonRect, screenPosition, Camera.main);
     }
 
     private void InstallBodyPartColliders()
@@ -389,8 +405,9 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private void ShowInfo4()
     {
         if (info4Image == null) return;
+        bool wasAlreadyShown = info4Image.gameObject.activeSelf;
         info4Image.gameObject.SetActive(true);
-        if (moreClickAudio != null) clickAudioSource.PlayOneShot(moreClickAudio, moreClickVolume);
+        if (!wasAlreadyShown && moreClickAudio != null) clickAudioSource.PlayOneShot(moreClickAudio, moreClickVolume);
     }
 
     private void HideInfoPanels()
@@ -448,6 +465,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         moreRect.pivot = new Vector2(1f, 0f);
         moreRect.anchoredPosition = new Vector2(-18f, 18f);
         moreRect.sizeDelta = new Vector2(moreTexture.width, moreTexture.height);
+        moreButtonRect = moreRect;
         Button moreButton = moreImage.gameObject.AddComponent<Button>();
         moreButton.transition = Selectable.Transition.None;
         moreButton.targetGraphic = moreImage;
