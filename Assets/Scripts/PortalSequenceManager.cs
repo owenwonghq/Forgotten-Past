@@ -157,12 +157,14 @@ public class PortalSequenceManager : MonoBehaviour
         {
             Vector2 screenPos = Pointer.current.position.ReadValue();
             Ray ray = Camera.main.ScreenPointToRay(screenPos);
-
-            if (Physics.Raycast(ray, out RaycastHit hit, 25f))
+            RaycastHit[] doorHits = Physics.RaycastAll(ray, 25f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < doorHits.Length; i++)
             {
-                if (knobTransform != null && (hit.transform == knobTransform || hit.transform.IsChildOf(knobTransform)))
+                Transform hitTransform = doorHits[i].transform;
+                if (knobTransform != null && (hitTransform == knobTransform || hitTransform.IsChildOf(knobTransform)))
                 {
                     OpenDoorAndIdleMammoth();
+                    break;
                 }
             }
         }
@@ -262,6 +264,12 @@ public class PortalSequenceManager : MonoBehaviour
         portalRoot.position = finalPos;
         portalRoot.rotation = finalRot;
 
+        // Re-stage only the selected animal at the back of the newly placed portal.
+        if (spinosaurusSelected)
+            spinosaurusWalkScript?.PrepareForPortalPlacement();
+        else
+            mammothWalkScript?.PrepareForPortalPlacement();
+
         portalRoot.gameObject.SetActive(true);
         isPortalSpawned = true;
 
@@ -277,8 +285,45 @@ public class PortalSequenceManager : MonoBehaviour
 
     public void SetSelectedAnimal(bool selectSpinosaurus)
     {
+        ResetPortalSession();
         spinosaurusSelected = selectSpinosaurus;
         ConfigureSelectedAnimal();
+    }
+
+    private void ResetPortalSession()
+    {
+        if (mammothWalkScript != null) mammothWalkScript.ResetForNewPortal();
+        if (spinosaurusWalkScript != null) spinosaurusWalkScript.ResetForNewPortal();
+
+        if (currentAnchor != null)
+        {
+            if (portalRoot != null && portalRoot.parent == currentAnchor.transform)
+                portalRoot.SetParent(null, true);
+            Destroy(currentAnchor.gameObject);
+            currentAnchor = null;
+        }
+
+        if (portalRoot != null) portalRoot.gameObject.SetActive(false);
+        if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);
+        if (doorController != null)
+        {
+            doorController.open = false;
+            doorController.transform.localRotation = Quaternion.identity;
+        }
+        if (callMammothButton != null) callMammothButton.SetActive(false);
+        if (mammothCallAudioSource != null) mammothCallAudioSource.Stop();
+        if (snowfallInstance != null)
+        {
+            Destroy(snowfallInstance.gameObject);
+            snowfallInstance = null;
+        }
+
+        isPortalSpawned = false;
+        isDoorOpened = false;
+        isMammothCalled = false;
+        isMammothCallPlaying = false;
+        isListenActionPlaying = false;
+        hasWallHit = false;
     }
 
     private void ConfigureSelectedAnimal()

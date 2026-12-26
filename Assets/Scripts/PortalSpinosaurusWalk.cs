@@ -167,6 +167,53 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
         StartCoroutine(HearCallThenWalk());
     }
 
+    public void ResetForNewPortal()
+    {
+        if (interactionRoutine != null) StopCoroutine(interactionRoutine);
+        interactionRoutine = null;
+        doorWasOpened = false;
+        callStarted = false;
+        isTurning = false;
+        hasCrossed = false;
+        hasArrived = false;
+        hasPortalTarget = false;
+        hasRoomTarget = false;
+        stopSillyRequested = false;
+        isSillyWalking = false;
+        pauseTimer = 0f;
+        portalPauseTimer = 1f;
+        SetFootsteps(false);
+        SetPortalActorVisible(false);
+        if (animator != null) animator.speed = 1f;
+        currentState = null;
+        PlayState(idleState, 0.2f);
+    }
+
+    public void PrepareForPortalPlacement()
+    {
+        if (portalRoot == null || portalWindow == null) return;
+        Vector3 local = portalRoot.InverseTransformPoint(transform.position);
+        local.z = portalStartDistance;
+        local.y = 0f;
+        transform.position = portalRoot.TransformPoint(local);
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length > 0)
+        {
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            Vector3 feet = portalRoot.InverseTransformPoint(new Vector3(transform.position.x, bounds.min.y, transform.position.z));
+            portalFloorY = -feet.y;
+            local = portalRoot.InverseTransformPoint(transform.position);
+            local.y = portalFloorY;
+            transform.position = portalRoot.TransformPoint(local);
+        }
+        initialPortalSide = portalWindow.InverseTransformPoint(transform.position).z >= 0f ? 1f : -1f;
+        portalPauseTimer = 1f;
+        roomCenter = roomTarget = transform.position;
+        SetPortalActorVisible(false);
+        PlayState(idleState, 0.2f);
+    }
+
     /// <summary>Play Spinosaurus' feeding animation and briefly pause its wandering.</summary>
     public bool PlayFeedAnimation()
     {

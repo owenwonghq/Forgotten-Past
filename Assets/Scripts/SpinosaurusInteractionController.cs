@@ -327,7 +327,7 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
         if (!spinosaurusMode || spinosaurus == null || !spinosaurus.HasArrived) return;
         if (reactionPanel != null)
         {
-            reactionPanel.SetActive(true);
+            reactionPanel.SetActive(!reactionPanel.activeSelf);
         }
     }
 

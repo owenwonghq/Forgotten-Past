@@ -1223,6 +1223,9 @@ MonoBehaviour:
   roomWanderSpeed: 0.18
   roomWanderPauseMin: 0.5
   roomWanderPauseMax: 1.2
+  straightWalkDistance: 1.4
+  straightWalkSpeed: 0.6
+  pauseAfterStraightWalk: 1
   obstacleProbeRadius: 0.3
   obstacleProbeHeight: 0.65
   obstacleClearance: 0.2

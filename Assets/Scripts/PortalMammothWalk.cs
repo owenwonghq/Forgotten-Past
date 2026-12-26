@@ -31,6 +31,10 @@ public class PortalMammothWalk : MonoBehaviour
     [Min(0.05f)] public float roomWanderSpeed = 0.18f;
     [Min(0.1f)] public float roomWanderPauseMin = 0.5f;
     [Min(0.1f)] public float roomWanderPauseMax = 1.2f;
+    [Header("Straight walk after exiting")]
+    [SerializeField, Min(0f)] private float straightWalkDistance = 1.4f;
+    [SerializeField, Min(0.1f)] private float straightWalkSpeed = 0.6f;
+    [SerializeField, Min(0f)] private float pauseAfterStraightWalk = 1f;
     [Min(0.05f)] public float obstacleProbeRadius = 0.3f;
     [Min(0.1f)] public float obstacleProbeHeight = 0.65f;
     [Tooltip("Extra distance kept from scanned room surfaces.")]
@@ -70,6 +74,7 @@ public class PortalMammothWalk : MonoBehaviour
     private bool portalDoorWasOpened;
     private bool hasPortalWanderTarget;
     private bool isTurningToDoor;
+    private bool straightWalkAfterExit;
     public Image comingCloserHintImage;
 
     void Start()
@@ -206,8 +211,12 @@ public class PortalMammothWalk : MonoBehaviour
             hasArrived = true;
             roomSide = currentSide;
             roomWanderCenter = transform.position;
-            roomTargetPosition = transform.position;
-            wanderCountdown = 0.45f;
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            roomTargetPosition = transform.position + (forward.sqrMagnitude > 0.001f ? forward.normalized : Vector3.forward) * straightWalkDistance;
+            roomTargetPosition.y = transform.position.y;
+            straightWalkAfterExit = straightWalkDistance > 0.01f;
+            wanderCountdown = straightWalkAfterExit ? 0f : pauseAfterStraightWalk;
             SetComingCloserHint(false);
             anim?.CrossFade(idleClipName, 0.3f);
             SetWalkingAudio(false);
@@ -224,6 +233,40 @@ public class PortalMammothWalk : MonoBehaviour
         if (isPerformingInteractionAction)
         {
             SetWalkingAudio(false);
+            return;
+        }
+
+        // Continue a short, straight path after crossing the portal, then pause
+        // once before resuming obstacle-aware wandering around the scanned room.
+        if (straightWalkAfterExit)
+        {
+            Vector3 straightDirection = roomTargetPosition - transform.position;
+            straightDirection.y = 0f;
+            if (straightDirection.sqrMagnitude <= 0.04f || IsRoomPathBlocked(roomTargetPosition))
+            {
+                straightWalkAfterExit = false;
+                roomWanderCenter = transform.position;
+                wanderCountdown = pauseAfterStraightWalk;
+                anim?.CrossFade(idleClipName, 0.3f);
+                SetWalkingAudio(false);
+                return;
+            }
+
+            SetWalkingAudio(true);
+            SetWalkAnimationSpeed(straightWalkSpeed);
+            transform.position = Vector3.MoveTowards(transform.position, roomTargetPosition, straightWalkSpeed * Time.deltaTime);
+            transform.rotation = Quaternion.LookRotation(straightDirection.normalized, Vector3.up);
+            KeepFeetOnPortalFloor();
+            if (anim != null && anim[walkClipName] != null && !anim.IsPlaying(walkClipName))
+                anim.CrossFade(walkClipName, 0.3f);
+            if (Vector3.Distance(transform.position, roomTargetPosition) < 0.15f)
+            {
+                straightWalkAfterExit = false;
+                roomWanderCenter = transform.position;
+                wanderCountdown = pauseAfterStraightWalk;
+                anim?.CrossFade(idleClipName, 0.3f);
+                SetWalkingAudio(false);
+            }
             return;
         }
 
@@ -461,6 +504,47 @@ public class PortalMammothWalk : MonoBehaviour
     }
 
     public bool HasArrived => hasArrived;
+
+    public void ResetForNewPortal()
+    {
+        StopAllCoroutines();
+        hasCrossed = false;
+        hasStopped = false;
+        isCalled = false;
+        hasArrived = false;
+        isPerformingInteractionAction = false;
+        isTurningToDoor = false;
+        portalDoorWasOpened = false;
+        hasPortalWanderTarget = false;
+        straightWalkAfterExit = false;
+        SetWalkingAudio(false);
+        SetComingCloserHint(false);
+        if (arrivalTapHint != null) arrivalTapHint.gameObject.SetActive(false);
+        if (anim != null && anim[idleClipName] != null) anim.CrossFade(idleClipName, 0.2f);
+    }
+
+    public void PrepareForPortalPlacement()
+    {
+        if (portalWindow == null || portalWindow.parent == null) return;
+        Transform root = portalWindow.parent;
+        Vector3 localPosition = root.InverseTransformPoint(transform.position);
+        localPosition.z = portalStartDistance;
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length > 0)
+        {
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            float feetOffset = transform.position.y - bounds.min.y;
+            localPosition.y += feetOffset / Mathf.Max(0.0001f, root.lossyScale.y);
+        }
+        transform.position = root.TransformPoint(localPosition);
+        portalFloorLocalY = localPosition.y;
+        targetPosition = transform.position;
+        wanderCountdown = wanderTimer;
+        if (anim != null && anim[idleClipName] != null) anim.Play(idleClipName);
+        if (portalWindow != null)
+            initialSide = portalWindow.InverseTransformPoint(transform.position).z >= 0f ? 1f : -1f;
+    }
 
     void WanderInPortalWorld()
     {

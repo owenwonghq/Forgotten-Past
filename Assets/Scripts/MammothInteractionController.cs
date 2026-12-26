@@ -78,6 +78,7 @@ public sealed class MammothInteractionController : MonoBehaviour
     private Vector3 partInfoLocalPosition;
     private RawImage info1Image;
     private RawImage info2Image;
+    private RectTransform moreButtonRect;
     private bool trackingPointer;
     private bool pressStartedOnMammoth;
     private MammothBodyPart pressStartedBodyPart;
@@ -150,6 +151,14 @@ public sealed class MammothInteractionController : MonoBehaviour
         {
             // Let the More button receive its normal UI click. A press on the panel
             // background starts a world-space drag instead.
+            // GraphicRaycaster can miss the small world-space More target at a
+            // grazing angle. Keep a rectangle-hit fallback so Info 2 still opens.
+            if (IsPointerOverMoreButton(screenPosition))
+            {
+                ShowInfo2();
+                return;
+            }
+
             if (IsPointerOverSelectableUi(screenPosition))
                 return;
 
@@ -237,9 +246,7 @@ public sealed class MammothInteractionController : MonoBehaviour
             return;
         }
 
-        Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        infoCanvas.transform.rotation = Camera.main.transform.rotation;
         UpdatePartInfoTransform();
     }
 
@@ -277,6 +284,13 @@ public sealed class MammothInteractionController : MonoBehaviour
         }
         return RectTransformUtility.RectangleContainsScreenPoint(
             infoCanvas.transform as RectTransform, screenPosition, Camera.main);
+    }
+
+    private bool IsPointerOverMoreButton(Vector2 screenPosition)
+    {
+        return infoCanvas != null && infoCanvas.gameObject.activeSelf && info2Image != null &&
+               !info2Image.gameObject.activeSelf && moreButtonRect != null &&
+               RectTransformUtility.RectangleContainsScreenPoint(moreButtonRect, screenPosition, Camera.main);
     }
 
     private void HandleInfoPanelGesture(Vector2 screenPosition)
@@ -400,8 +414,9 @@ public sealed class MammothInteractionController : MonoBehaviour
         if (info2Image == null)
             return;
 
+        bool wasAlreadyShown = info2Image.gameObject.activeSelf;
         info2Image.gameObject.SetActive(true);
-        if (moreClickAudio != null)
+        if (!wasAlreadyShown && moreClickAudio != null)
             audioSource.PlayOneShot(moreClickAudio, moreClickVolume);
     }
 
@@ -505,9 +520,7 @@ public sealed class MammothInteractionController : MonoBehaviour
             : mammothRoot.position;
         Transform view = Camera.main.transform;
         partInfoCanvas.transform.position = anchorPosition + view.up * 0.18f + view.forward * 0.025f;
-        Vector3 faceCamera = view.position - partInfoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            partInfoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        partInfoCanvas.transform.rotation = view.rotation;
     }
 
     private void HidePartInfo()
@@ -529,9 +542,7 @@ public sealed class MammothInteractionController : MonoBehaviour
         infoCanvas.transform.position = bodyBounds.center + side * (sideExtent + infoPanelClearance + panelWidth * 0.5f) +
                                         Vector3.up * infoPanelHeightOffset + mammothRoot.forward * 0.04f;
 
-        Vector3 faceCamera = Camera.main.transform.position - infoCanvas.transform.position;
-        if (faceCamera.sqrMagnitude > 0.0001f)
-            infoCanvas.transform.rotation = Quaternion.LookRotation(-faceCamera.normalized, Vector3.up);
+        infoCanvas.transform.rotation = Camera.main.transform.rotation;
     }
 
     private void CreateInfoCanvas()
@@ -561,6 +572,7 @@ public sealed class MammothInteractionController : MonoBehaviour
         moreRect.pivot = new Vector2(1f, 0f);
         moreRect.anchoredPosition = new Vector2(-18f, 18f);
         moreRect.sizeDelta = new Vector2(moreTexture.width, moreTexture.height);
+        moreButtonRect = moreRect;
 
         Button moreButton = moreImage.gameObject.AddComponent<Button>();
         moreButton.transition = Selectable.Transition.None;
@@ -671,7 +683,7 @@ public sealed class MammothInteractionController : MonoBehaviour
         if (reactionPanel != null && CanInteract())
         {
             HidePartInfo();
-            reactionPanel.SetActive(true);
+            reactionPanel.SetActive(!reactionPanel.activeSelf);
         }
     }
 

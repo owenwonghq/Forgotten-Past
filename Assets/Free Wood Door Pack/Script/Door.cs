@@ -40,7 +40,10 @@ namespace DoorScript
         // Automatically detects taps/clicks on this door (requires a Collider on this GameObject or child)
         void OnMouseDown()
         {
-            OpenDoor();
+            // PortalSequenceManager also handles AR taps on the knob. Guard this
+            // fallback click so the same tap cannot open and immediately close the door.
+            if (!open)
+                OpenDoor();
         }
 
         public void OpenDoor()
