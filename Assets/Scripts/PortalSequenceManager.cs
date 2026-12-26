@@ -119,7 +119,11 @@ public class PortalSequenceManager : MonoBehaviour
         mammothCallAudioSource.spatialBlend = 0f;
 
         if (spawnButton != null)
+        {
             uiButtonComponent = spawnButton.GetComponent<UnityEngine.UI.Button>();
+            // Keep the placement action above the translucent instruction art.
+            spawnButton.transform.SetAsLastSibling();
+        }
     }
 
     void Start()
@@ -177,11 +181,17 @@ public class PortalSequenceManager : MonoBehaviour
         Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
         hasWallHit = false;
 
-        if (raycastManager.Raycast(screenCenter, hits, TrackableType.PlaneWithinPolygon))
+        // ARKit can take longer to classify a wall as Vertical. Raycast against
+        // infinite tracked plane extents too, then use the hit pose as a fallback
+        // for walls that are still reported as NotAxisAligned.
+        TrackableType wallRaycastTypes = TrackableType.PlaneWithinPolygon | TrackableType.PlaneWithinInfinity;
+        if (raycastManager.Raycast(screenCenter, hits, wallRaycastTypes))
         {
             foreach (var hit in hits)
             {
-                if (hit.trackable is ARPlane plane && plane.alignment == PlaneAlignment.Vertical)
+                bool isVerticalPlane = hit.trackable is ARPlane plane && plane.alignment == PlaneAlignment.Vertical;
+                bool poseFacesSideways = Mathf.Abs(hit.pose.up.y) < 0.5f;
+                if (isVerticalPlane || poseFacesSideways)
                 {
                     latestWallPose = hit.pose;
                     hasWallHit = true;
