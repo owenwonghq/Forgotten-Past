@@ -157,6 +157,15 @@ public class PortalSequenceManager : MonoBehaviour
             return;
         }
 
+        // Door.OnMouseDown can open the wooden door before this manager receives
+        // the same AR tap. Synchronize state so the selected animal is revealed
+        // even when the player taps the door panel instead of its knob.
+        if (!isDoorOpened && doorController != null && doorController.open)
+        {
+            OpenDoorAndIdleMammoth();
+            return;
+        }
+
         if (!isDoorOpened && Pointer.current != null && Pointer.current.press.wasPressedThisFrame)
         {
             Vector2 screenPos = Pointer.current.position.ReadValue();
@@ -165,7 +174,11 @@ public class PortalSequenceManager : MonoBehaviour
             for (int i = 0; i < doorHits.Length; i++)
             {
                 Transform hitTransform = doorHits[i].transform;
-                if (knobTransform != null && (hitTransform == knobTransform || hitTransform.IsChildOf(knobTransform)))
+                bool hitKnob = knobTransform != null &&
+                               (hitTransform == knobTransform || hitTransform.IsChildOf(knobTransform));
+                bool hitDoor = doorController != null &&
+                               (hitTransform == doorController.transform || hitTransform.IsChildOf(doorController.transform));
+                if (hitKnob || hitDoor)
                 {
                     OpenDoorAndIdleMammoth();
                     break;
@@ -251,7 +264,6 @@ public class PortalSequenceManager : MonoBehaviour
         }
 
         if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);
-        if (spawnButton != null) spawnButton.SetActive(false);
 
         if (currentAnchor != null)
         {
@@ -312,6 +324,11 @@ public class PortalSequenceManager : MonoBehaviour
             Destroy(currentAnchor.gameObject);
             currentAnchor = null;
         }
+
+        // Restore the placement control when the player returns to the map and
+        // selects either animal again.
+        if (spawnButton != null)
+            spawnButton.SetActive(true);
 
         if (portalRoot != null) portalRoot.gameObject.SetActive(false);
         if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);

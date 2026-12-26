@@ -58,9 +58,15 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
         animator = GetComponentInChildren<Animator>(true);
         if (animator != null) animator.applyRootMotion = false;
         actorRenderers = GetComponentsInChildren<Renderer>(true);
-        originalForceRenderingOff = new bool[actorRenderers.Length];
-        for (int i = 0; i < actorRenderers.Length; i++)
-            originalForceRenderingOff[i] = actorRenderers[i] != null && actorRenderers[i].forceRenderingOff;
+        // ResetForNewPortal can run on this initially inactive prefab before Awake.
+        // Preserve the original renderer state cached there; recaching after the
+        // hide would incorrectly remember every renderer as permanently hidden.
+        if (originalForceRenderingOff == null || originalForceRenderingOff.Length != actorRenderers.Length)
+        {
+            originalForceRenderingOff = new bool[actorRenderers.Length];
+            for (int i = 0; i < actorRenderers.Length; i++)
+                originalForceRenderingOff[i] = actorRenderers[i] != null && actorRenderers[i].forceRenderingOff;
+        }
         footsteps = GetComponent<AudioSource>();
         if (footsteps == null) footsteps = gameObject.AddComponent<AudioSource>();
         footsteps.playOnAwake = false;
