@@ -18,10 +18,19 @@ public class UIPageManager : MonoBehaviour
     [SerializeField] private Texture2D settingsToggleOffTexture;
     [SerializeField] private Texture2D settingsDoneTexture;
 
+    [Header("Animal movement freeze control")]
+    [SerializeField] private Sprite freezeSprite;
+    [SerializeField] private Sprite unfreezeSprite;
+    [SerializeField] private Vector2 freezeButtonAnchorMin = new Vector2(0.7465f, 0.258f);
+    [SerializeField] private Vector2 freezeButtonAnchorMax = new Vector2(0.9075f, 0.329f);
+
     private AudioSource homeMusicSource;
     private GameObject settingsOverlay;
     private Toggle masterAudioToggle;
     private RawImage masterAudioToggleImage;
+    private Button animalFreezeButton;
+    private Image animalFreezeImage;
+    private bool animalsFrozen;
 
     private void Awake()
     {
@@ -43,6 +52,7 @@ public class UIPageManager : MonoBehaviour
         ShowPage(0); // Start on Page 1 (Forgotten Past title)
         WirePageNavigation();
         BuildSettingsOverlay();
+        BuildAnimalFreezeButton();
         ApplyMasterAudio(PlayerPrefs.GetInt("ForgottenPast.MasterAudio", 1) == 1);
     }
 
@@ -57,6 +67,7 @@ public class UIPageManager : MonoBehaviour
             PortalSequenceManager portalSequence = FindFirstObjectByType<PortalSequenceManager>();
             if (portalSequence != null)
                 portalSequence.ExitPortalExperience();
+            SetAnimalMovementPaused(false);
         }
 
         for (int i = 0; i < pages.Count; i++)
@@ -64,6 +75,9 @@ public class UIPageManager : MonoBehaviour
             if (pages[i] != null)
                 pages[i].SetActive(i == pageIndex);
         }
+
+        if (pageIndex == 6)
+            SyncAnimalFreezeButton();
 
         if (homeMusicSource == null || homeBackgroundMusic == null)
         {
@@ -150,6 +164,104 @@ public class UIPageManager : MonoBehaviour
                 settingsButton.onClick.AddListener(OpenSettings);
             }
         }
+    }
+
+    private void BuildAnimalFreezeButton()
+    {
+        if (pages == null || pages.Count <= 6 || pages[6] == null)
+            return;
+
+        Transform page = pages[6].transform;
+        Transform existing = page.Find("Animal Freeze Toggle");
+        if (existing != null)
+        {
+            animalFreezeButton = existing.GetComponent<Button>();
+            animalFreezeImage = existing.GetComponent<Image>();
+            if (animalFreezeButton != null)
+            {
+                animalFreezeButton.onClick.RemoveListener(ToggleAnimalMovement);
+                animalFreezeButton.onClick.AddListener(ToggleAnimalMovement);
+                ButtonClickSound existingClickSound = FindFirstObjectByType<ButtonClickSound>();
+                if (existingClickSound != null)
+                    existingClickSound.RegisterButton(animalFreezeButton);
+            }
+            SyncAnimalFreezeButton();
+            return;
+        }
+
+        GameObject buttonObject = new GameObject("Animal Freeze Toggle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(page, false);
+        RectTransform rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = freezeButtonAnchorMin;
+        rect.anchorMax = freezeButtonAnchorMax;
+        rect.offsetMin = new Vector2(-5f, -2f);
+        rect.offsetMax = new Vector2(-5f, -2f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+
+        animalFreezeImage = buttonObject.GetComponent<Image>();
+        animalFreezeImage.preserveAspect = true;
+        animalFreezeImage.raycastTarget = true;
+        animalFreezeButton = buttonObject.GetComponent<Button>();
+        animalFreezeButton.targetGraphic = animalFreezeImage;
+        animalFreezeButton.transition = Selectable.Transition.None;
+        animalFreezeButton.onClick.AddListener(ToggleAnimalMovement);
+
+        // The button is created at runtime, after some scene-wide click sound
+        // components may already have searched for buttons.
+        ButtonClickSound clickSound = FindFirstObjectByType<ButtonClickSound>();
+        if (clickSound != null)
+            clickSound.RegisterButton(animalFreezeButton);
+
+        SyncAnimalFreezeButton();
+    }
+
+    private void ToggleAnimalMovement()
+    {
+        SetAnimalMovementPaused(!animalsFrozen);
+    }
+
+    private void SetAnimalMovementPaused(bool paused)
+    {
+        animalsFrozen = paused;
+        PortalMammothWalk[] mammoths = Resources.FindObjectsOfTypeAll<PortalMammothWalk>();
+        for (int i = 0; i < mammoths.Length; i++)
+            if (mammoths[i] != null && mammoths[i].gameObject.scene.IsValid())
+                mammoths[i].SetMovementPaused(paused);
+
+        PortalSpinosaurusWalk[] spinos = Resources.FindObjectsOfTypeAll<PortalSpinosaurusWalk>();
+        for (int i = 0; i < spinos.Length; i++)
+            if (spinos[i] != null && spinos[i].gameObject.scene.IsValid())
+                spinos[i].SetMovementPaused(paused);
+
+        SyncAnimalFreezeButton();
+    }
+
+    private void SyncAnimalFreezeButton()
+    {
+        if (animalFreezeImage == null)
+            return;
+
+        bool foundController = false;
+        bool anyFrozen = false;
+        PortalMammothWalk[] mammoths = Resources.FindObjectsOfTypeAll<PortalMammothWalk>();
+        for (int i = 0; i < mammoths.Length; i++)
+        {
+            if (mammoths[i] == null || !mammoths[i].gameObject.scene.IsValid()) continue;
+            foundController = true;
+            anyFrozen |= mammoths[i].IsMovementPaused;
+        }
+        PortalSpinosaurusWalk[] spinos = Resources.FindObjectsOfTypeAll<PortalSpinosaurusWalk>();
+        for (int i = 0; i < spinos.Length; i++)
+        {
+            if (spinos[i] == null || !spinos[i].gameObject.scene.IsValid()) continue;
+            foundController = true;
+            anyFrozen |= spinos[i].IsMovementPaused;
+        }
+
+        if (foundController)
+            animalsFrozen = anyFrozen;
+        animalFreezeImage.sprite = animalsFrozen ? unfreezeSprite : freezeSprite;
+        animalFreezeImage.enabled = animalFreezeImage.sprite != null;
     }
 
     private static Button GetOrCreateButton(GameObject target)

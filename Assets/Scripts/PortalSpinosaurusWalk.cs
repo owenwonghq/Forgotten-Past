@@ -47,11 +47,30 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
     private string currentState;
     private Coroutine interactionRoutine;
     private bool stopSillyRequested, isSillyWalking;
+    private bool movementPaused;
     private bool doorWasOpened, callStarted, isTurning, hasCrossed, hasArrived, hasPortalTarget, hasRoomTarget;
     private float portalFloorY, initialPortalSide, pauseTimer, portalPauseTimer, roomSide;
     private Vector3 portalTarget, roomCenter, roomTarget;
 
     public bool HasArrived => hasArrived;
+    public bool IsMovementPaused => movementPaused;
+
+    /// <summary>Pauses autonomous room wandering without disabling interactions or the Animator.</summary>
+    public void SetMovementPaused(bool paused)
+    {
+        movementPaused = paused;
+        if (paused && isSillyWalking)
+            stopSillyRequested = true;
+        if (paused && hasArrived && interactionRoutine == null)
+        {
+            SetFootsteps(false);
+            PlayState(idleState, 0.2f);
+        }
+        else if (!paused && hasArrived && interactionRoutine == null)
+        {
+            pauseTimer = Mathf.Max(pauseTimer, 0.35f);
+        }
+    }
 
     private void Awake()
     {
@@ -186,6 +205,7 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
         hasRoomTarget = false;
         stopSillyRequested = false;
         isSillyWalking = false;
+        movementPaused = false;
         pauseTimer = 0f;
         portalPauseTimer = 1f;
         SetFootsteps(false);
@@ -198,6 +218,7 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
     public void PrepareForPortalPlacement()
     {
         if (portalRoot == null || portalWindow == null) return;
+        movementPaused = false;
         Vector3 local = portalRoot.InverseTransformPoint(transform.position);
         local.z = portalStartDistance;
         local.y = 0f;
@@ -447,6 +468,12 @@ public sealed class PortalSpinosaurusWalk : MonoBehaviour
 
     private void WanderInRoom()
     {
+        if (movementPaused)
+        {
+            SetFootsteps(false);
+            PlayState(idleState, 0.2f);
+            return;
+        }
         if (pauseTimer > 0f) { pauseTimer -= Time.deltaTime; SetFootsteps(false); PlayState(idleState, 0.3f); return; }
         if (!hasRoomTarget || Vector3.Distance(transform.position, roomTarget) < 0.3f)
         {

@@ -61,6 +61,7 @@ public class PortalMammothWalk : MonoBehaviour
     private bool isCalled = false;
     private bool hasArrived = false;
     private bool isPerformingInteractionAction = false;
+    private bool movementPaused;
     [Header("Walking Audio")]
     [SerializeField] private AudioClip walkingAudio;
     [SerializeField, Range(0f, 1f)] private float walkingVolume = 0.85f;
@@ -233,6 +234,15 @@ public class PortalMammothWalk : MonoBehaviour
         if (isPerformingInteractionAction)
         {
             SetWalkingAudio(false);
+            return;
+        }
+
+        // Freeze only autonomous locomotion. Keep the Animator and interaction
+        // controller running so feeding, listening and reactions still work.
+        if (movementPaused)
+        {
+            SetWalkingAudio(false);
+            anim?.CrossFade(idleClipName, 0.2f);
             return;
         }
 
@@ -504,6 +514,21 @@ public class PortalMammothWalk : MonoBehaviour
     }
 
     public bool HasArrived => hasArrived;
+    public bool IsMovementPaused => movementPaused;
+
+    public void SetMovementPaused(bool paused)
+    {
+        movementPaused = paused;
+        if (paused && hasArrived && !isPerformingInteractionAction)
+        {
+            SetWalkingAudio(false);
+            anim?.CrossFade(idleClipName, 0.2f);
+        }
+        else if (!paused && hasArrived && !isPerformingInteractionAction)
+        {
+            wanderCountdown = Mathf.Max(wanderCountdown, 0.35f);
+        }
+    }
 
     public void ResetForNewPortal()
     {
@@ -513,6 +538,7 @@ public class PortalMammothWalk : MonoBehaviour
         isCalled = false;
         hasArrived = false;
         isPerformingInteractionAction = false;
+        movementPaused = false;
         isTurningToDoor = false;
         portalDoorWasOpened = false;
         hasPortalWanderTarget = false;
@@ -526,6 +552,7 @@ public class PortalMammothWalk : MonoBehaviour
     public void PrepareForPortalPlacement()
     {
         if (portalWindow == null || portalWindow.parent == null) return;
+        movementPaused = false;
         Transform root = portalWindow.parent;
         Vector3 localPosition = root.InverseTransformPoint(transform.position);
         localPosition.z = portalStartDistance;

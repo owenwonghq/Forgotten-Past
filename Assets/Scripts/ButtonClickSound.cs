@@ -65,6 +65,13 @@ public sealed class ButtonClickSound : MonoBehaviour
         hookedButtons.Add(button, callback);
     }
 
+    /// <summary>Allows runtime-created UI buttons to use the same soft click sound mapping.</summary>
+    public void RegisterButton(Button button)
+    {
+        if (button == null) return;
+        Hook(button, GetClipFor(button));
+    }
+
     private AudioClip GetClipFor(Button button)
     {
         string buttonName = button.name.ToLowerInvariant();
