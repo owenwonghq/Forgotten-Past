@@ -26,4 +26,4 @@ MonoBehaviour:
     m_Size: {x: 0.21, y: 0.14962499}
     m_SpecifySize: 1
     m_Name: ForgottenPastMap
-    m_Texture: {fileID: 0}
+    m_Texture: {fileID: 2800000, guid: e397de7c5cd03df40b7327f972c8b893, type: 3}
