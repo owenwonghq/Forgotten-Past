@@ -312,6 +312,12 @@ public class PortalSequenceManager : MonoBehaviour
         ConfigureSelectedAnimal();
     }
 
+    /// <summary>Stop portal actors/audio and clear the placed portal when leaving the experience.</summary>
+    public void ExitPortalExperience()
+    {
+        ResetPortalSession();
+    }
+
     private void ResetPortalSession()
     {
         if (mammothWalkScript != null) mammothWalkScript.ResetForNewPortal();
@@ -404,7 +410,11 @@ public class PortalSequenceManager : MonoBehaviour
         if (!spinosaurusSelected) StartSnowfallEffect();
 
         if (callMammothButton != null)
+        {
             callMammothButton.SetActive(true);
+            // Keep the call control above the placed-page hint artwork so it can receive taps.
+            callMammothButton.transform.SetAsLastSibling();
+        }
     }
 
     private void StartSnowfallEffect()

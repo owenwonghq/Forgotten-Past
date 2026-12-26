@@ -255,12 +255,21 @@ public class MapDiscoveryController : MonoBehaviour
         if (view != null)
         {
             visibleSide = Vector3.Dot(image.transform.forward, view.transform.position - image.transform.position) >= 0f ? 1f : -1f;
-            clue.GetComponent<SpriteRenderer>().flipX = visibleSide < 0f;
+            clue.GetComponent<SpriteRenderer>().flipX = false;
         }
-        // ARTrackedImage's local XY plane is the printed surface. Put the sprite just
-        // above that surface so it stays flat on the map and is not hidden by it.
+        // Keep the clue's anchor point on the map, but turn its face toward the
+        // phone camera so the question mark stays readable instead of appearing edge-on.
         clue.transform.localPosition = new Vector3(position.x * image.size.x, position.y * image.size.y, surfaceOffset * visibleSide);
-        clue.transform.localRotation = Quaternion.identity;
+        if (view != null)
+        {
+            Vector3 toCamera = view.transform.position - clue.transform.position;
+            if (toCamera.sqrMagnitude > 0.0001f)
+                clue.transform.rotation = Quaternion.LookRotation(toCamera.normalized, view.transform.up);
+            else
+                clue.transform.rotation = view.transform.rotation;
+        }
+        else
+            clue.transform.localRotation = Quaternion.identity;
         clue.transform.localScale = Vector3.one;
         BoxCollider collider = clue.GetComponent<BoxCollider>();
         collider.size = new Vector3(width, height, Mathf.Max(0.01f, surfaceOffset * 4f));

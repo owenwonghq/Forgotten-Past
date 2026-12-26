@@ -50,6 +50,15 @@ public class UIPageManager : MonoBehaviour
     {
         if (pages == null || pages.Count == 0) return;
 
+        // Leaving AR for the landing or homepage stops creature audio and clears
+        // the portal session instead of leaving footsteps playing in the background.
+        if (pageIndex == 0 || pageIndex == homePageIndex)
+        {
+            PortalSequenceManager portalSequence = FindFirstObjectByType<PortalSequenceManager>();
+            if (portalSequence != null)
+                portalSequence.ExitPortalExperience();
+        }
+
         for (int i = 0; i < pages.Count; i++)
         {
             if (pages[i] != null)
