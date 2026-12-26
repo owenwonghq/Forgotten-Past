@@ -3050,6 +3050,11 @@ MonoBehaviour:
   mammothEnvironmentMaterial: {fileID: 2100000, guid: 526a21a2a90f62e4b9f701d9abd23487, type: 2}
   spinosaurusHabitatMaterial: {fileID: 2100000, guid: 663a99098db75b14d8d17915638feda0, type: 2}
   spinosaurusCallClip: {fileID: 8300000, guid: 17626491e1d0e9b4c8ccf4accf7da8b8, type: 3}
+  animalNameLabels:
+  - {fileID: 110725377}
+  - {fileID: 1892487644}
+  mammothNameSprite: {fileID: 1726464843935695896, guid: 226b5541384778543be0ab2f4a3bd9bb, type: 3}
+  spinosaurusNameSprite: {fileID: -7299418967425325466, guid: b82c9c8ccaa227d40b8903503afe6da2, type: 3}
   mammothCallClip: {fileID: 8300000, guid: 79ab821a699d49b0ba63c4a9f6476af2, type: 3}
   listenCallVolume: 1
   doorPlacementClip: {fileID: 8300000, guid: 64e7e4c4f1fa2d44b822fd5bf46382c8, type: 3}

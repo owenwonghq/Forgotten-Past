@@ -84,6 +84,15 @@ public static class SpinosaurusPortalSceneSetup
         Ref(sequence, "mammothEnvironmentMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/PortalWorld_Mat.mat"));
         Ref(sequence, "spinosaurusHabitatMaterial", river);
         Ref(sequence, "spinosaurusCallClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Spinosaurus_Call_Original.wav"));
+        Ref(sequence, "mammothNameSprite", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI_Figma/Top panel/Name_bar.png"));
+        Ref(sequence, "spinosaurusNameSprite", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI_Figma/Top panel/Spinosaurus Name.png"));
+        GameObject creaturePage = FindSceneObject("Page_Creatures", scene);
+        GameObject interactionPage = FindSceneObject("Page_Interaction", scene);
+        SetObjectArray(sequence, "animalNameLabels", new Object[]
+        {
+            FindChild(creaturePage != null ? creaturePage.transform : null, "Top")?.GetComponent<UnityEngine.UI.Image>(),
+            FindChild(interactionPage != null ? interactionPage.transform : null, "Top")?.GetComponent<UnityEngine.UI.Image>()
+        });
         sequence.ApplyModifiedPropertiesWithoutUndo();
 
         SetupSpinosaurusInteractions(walker);
@@ -284,6 +293,7 @@ public static class SpinosaurusPortalSceneSetup
     }
     static Transform FindChild(Transform root, string name)
     {
+        if (root == null) return null;
         foreach (Transform child in root.GetComponentsInChildren<Transform>(true)) if (child.name == name) return child;
         return null;
     }

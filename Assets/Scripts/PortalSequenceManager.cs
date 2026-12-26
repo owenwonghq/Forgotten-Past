@@ -53,6 +53,10 @@ public class PortalSequenceManager : MonoBehaviour
     public Material mammothEnvironmentMaterial;
     public Material spinosaurusHabitatMaterial;
     public AudioClip spinosaurusCallClip;
+    [Header("Animal Name Labels")]
+    [SerializeField] private UnityEngine.UI.Image[] animalNameLabels = new UnityEngine.UI.Image[2];
+    [SerializeField] private Sprite mammothNameSprite;
+    [SerializeField] private Sprite spinosaurusNameSprite;
 
     [Header("Mammoth Call Audio")]
     [Tooltip("Played from the Sound button before the mammoth begins walking out")]
@@ -279,6 +283,11 @@ public class PortalSequenceManager : MonoBehaviour
 
     private void ConfigureSelectedAnimal()
     {
+        Sprite selectedNameSprite = spinosaurusSelected ? spinosaurusNameSprite : mammothNameSprite;
+        if (selectedNameSprite != null && animalNameLabels != null)
+            for (int i = 0; i < animalNameLabels.Length; i++)
+                if (animalNameLabels[i] != null) animalNameLabels[i].sprite = selectedNameSprite;
+
         if (mammothWalkScript != null)
         {
             mammothWalkScript.enabled = false;
