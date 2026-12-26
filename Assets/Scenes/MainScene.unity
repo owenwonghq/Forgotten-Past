@@ -4986,7 +4986,7 @@ MonoBehaviour:
   - {fileID: 960478544}
   - {fileID: 2101328826}
   - {fileID: 606796668}
-  homeBackgroundMusic: {fileID: 0}
+  homeBackgroundMusic: {fileID: 8300000, guid: e5d4d3c2b1a0499a8bc7d6e5f4a32101, type: 3}
   homeMusicVolume: 0.7
   homePageIndex: 1
   settingsPanelTexture: {fileID: 2800000, guid: 590d8fcfaa8a3ee499e7c64813a98ee0, type: 3}
