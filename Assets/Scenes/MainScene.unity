@@ -8349,7 +8349,8 @@ MonoBehaviour:
   scanningIndicator: {fileID: 737179956}
   mapScanPageIndex: 2
   portalPlacementPageIndex: 4
-  clueRevealDelay: 1
+  clueRevealDelay: 0.2
+  trackingLostGracePeriod: 2
   mapPosition: {x: 0.24, y: 0.28}
   clueWidth: 0.045
   spinosaurusMapPosition: {x: -0.27, y: -0.25}

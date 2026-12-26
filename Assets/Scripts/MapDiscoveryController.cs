@@ -20,7 +20,8 @@ public class MapDiscoveryController : MonoBehaviour
     [SerializeField] private GameObject scanningIndicator;
     [SerializeField, Min(0)] private int mapScanPageIndex = 2;
     [SerializeField, Min(0)] private int portalPlacementPageIndex = 4;
-    [SerializeField, Min(0f)] private float clueRevealDelay = 1f;
+    [SerializeField, Min(0f)] private float clueRevealDelay = 0.2f;
+    [SerializeField, Min(0f)] private float trackingLostGracePeriod = 2f;
 
     [Header("Position on physical map (normalized from center)")]
     [Tooltip("Positive X is the right side of the landscape map; positive Y points toward its upper edge.")]
@@ -37,7 +38,9 @@ public class MapDiscoveryController : MonoBehaviour
     private bool hasMapTracking;
     private bool mapDetectionStarted;
     private bool mapClueReady;
+    private bool mapCluesLatched;
     private float clueRevealCountdown;
+    private float lastMapTrackingTime = float.NegativeInfinity;
 
     private void Awake()
     {
@@ -68,25 +71,29 @@ public class MapDiscoveryController : MonoBehaviour
             hasMapTracking = false;
             mapDetectionStarted = false;
             mapClueReady = false;
+            mapCluesLatched = false;
             clueRevealCountdown = 0f;
+            lastMapTrackingTime = float.NegativeInfinity;
             if (scanButton != null) scanButton.interactable = false;
             if (scanningIndicator != null) scanningIndicator.SetActive(false);
             foreach (List<GameObject> clueSet in clues.Values)
                 foreach (GameObject clue in clueSet)
-                    if (clue != null) clue.SetActive(false);
+                    if (clue != null) Destroy(clue);
+            clues.Clear();
             return;
         }
 
-        // The map may already be tracked before the user opens Scan Map.
-        hasMapTracking = false;
+        bool currentlyTrackingMap = false;
         if (trackedImageManager != null)
             foreach (ARTrackedImage image in trackedImageManager.trackables)
-            {
                 if (image != null && image.trackingState == TrackingState.Tracking &&
                     string.Equals(image.referenceImage.name, "ForgottenPastMap", System.StringComparison.OrdinalIgnoreCase))
-                    hasMapTracking = true;
-                CreateOrUpdateClue(image);
-            }
+                {
+                    currentlyTrackingMap = true;
+                    lastMapTrackingTime = Time.time;
+                }
+
+        hasMapTracking = mapCluesLatched || currentlyTrackingMap || Time.time - lastMapTrackingTime <= trackingLostGracePeriod;
 
         if (hasMapTracking)
         {
@@ -109,6 +116,13 @@ public class MapDiscoveryController : MonoBehaviour
             mapClueReady = false;
             clueRevealCountdown = 0f;
         }
+
+        if (mapClueReady)
+            mapCluesLatched = true;
+
+        if (trackedImageManager != null)
+            foreach (ARTrackedImage image in trackedImageManager.trackables)
+                CreateOrUpdateClue(image);
 
         if (scanButton != null)
             scanButton.interactable = mapClueReady;
@@ -134,9 +148,7 @@ public class MapDiscoveryController : MonoBehaviour
                 return;
             }
         }
-
     }
-
     private void OnTrackedImagesChanged(ARTrackablesChangedEventArgs<ARTrackedImage> changes)
     {
         foreach (ARTrackedImage image in changes.added)
@@ -147,7 +159,16 @@ public class MapDiscoveryController : MonoBehaviour
 
         foreach (KeyValuePair<TrackableId, ARTrackedImage> item in changes.removed)
         {
-            if (clues.TryGetValue(item.Key, out List<GameObject> clueSet))
+            if (!clues.TryGetValue(item.Key, out List<GameObject> clueSet))
+                continue;
+
+            if (mapCluesLatched && trackedImageManager != null)
+            {
+                foreach (GameObject clue in clueSet)
+                    if (clue != null)
+                        clue.transform.SetParent(trackedImageManager.transform, true);
+            }
+            else
             {
                 foreach (GameObject clue in clueSet)
                     if (clue != null) Destroy(clue);
@@ -155,13 +176,20 @@ public class MapDiscoveryController : MonoBehaviour
             }
         }
     }
-
     private void CreateOrUpdateClue(ARTrackedImage image)
     {
         if (image == null)
             return;
 
         if (!string.Equals(image.referenceImage.name, "ForgottenPastMap", System.StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // Once revealed, keep the last good pose while AR Foundation reports Limited.
+        // The clue remains attached to the map's last tracked transform until tracking returns.
+        if (mapCluesLatched && image.trackingState != TrackingState.Tracking && clues.ContainsKey(image.trackableId))
+            return;
+
+        if (mapCluesLatched && clues.Count > 0 && !clues.ContainsKey(image.trackableId))
             return;
 
         if (!clues.TryGetValue(image.trackableId, out List<GameObject> clueSet))
@@ -176,7 +204,7 @@ public class MapDiscoveryController : MonoBehaviour
         bool scanPageVisible = pageManager == null || pageManager.IsPageActive(mapScanPageIndex);
         foreach (GameObject clue in clueSet)
             if (clue != null)
-                clue.SetActive(scanPageVisible && mapClueReady && image.trackingState == TrackingState.Tracking);
+                clue.SetActive(scanPageVisible && mapClueReady && hasMapTracking);
     }
 
     private void CreateOrUpdateMapClue(ARTrackedImage image, List<GameObject> clueSet, int index, string animalName, Texture2D texture, Vector2 position, float requestedWidth)
@@ -206,6 +234,9 @@ public class MapDiscoveryController : MonoBehaviour
             tapTarget.isSpinosaurus = animalName == "Spinosaurus";
             clueSet[index] = clue;
         }
+
+        if (clue.transform.parent != image.transform)
+            clue.transform.SetParent(image.transform, false);
 
         float width = Mathf.Min(requestedWidth, image.size.x * 0.32f);
         float height = width * texture.height / (float)texture.width;
