@@ -30,6 +30,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private AudioSource clickAudioSource;
     private SpinosaurusInteractionController interactionController;
     private Renderer[] spinosaurusRenderers;
+    private UIPageManager pageManager;
     private readonly Dictionary<Collider, BodyPart> bodyPartColliders = new Dictionary<Collider, BodyPart>();
     private Canvas partInfoCanvas;
     private TextMeshProUGUI partInfoText;
@@ -57,6 +58,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         if (spinosaurus == null)
             spinosaurus = GetComponent<PortalSpinosaurusWalk>();
         interactionController = FindFirstObjectByType<SpinosaurusInteractionController>();
+        pageManager = FindFirstObjectByType<UIPageManager>();
         if (spinosaurus != null)
             spinosaurusRenderers = spinosaurus.GetComponentsInChildren<Renderer>(true);
         InstallBodyPartColliders();
@@ -67,7 +69,26 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
 
     private void Update()
     {
-        if (spinosaurus == null || !spinosaurus.HasArrived || Pointer.current == null)
+        if (spinosaurus == null)
+            return;
+        if (pageManager == null)
+            pageManager = FindFirstObjectByType<UIPageManager>();
+
+        // This canvas is created in world space, outside the page hierarchy.
+        // Explicitly close it when leaving animal interaction so it cannot linger
+        // over the map scanner or another page.
+        if (pageManager != null && !pageManager.IsPageActive(6))
+        {
+            HideInfoPanels();
+            HidePartInfo();
+            trackingPointer = false;
+            draggingPanel = false;
+            pressStartedOnAnimal = false;
+            longPressTriggered = false;
+            return;
+        }
+
+        if (!spinosaurus.HasArrived || Pointer.current == null)
             return;
 
         Vector2 screenPosition = Pointer.current.position.ReadValue();
