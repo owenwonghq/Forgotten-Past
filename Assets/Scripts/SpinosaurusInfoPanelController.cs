@@ -23,6 +23,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     [SerializeField] private float panelHeightOffset = 0.18f;
 
     private Canvas infoCanvas;
+    private Vector3 infoCameraLocalPosition;
     private RawImage info3Image;
     private RawImage info4Image;
     private RectTransform moreButtonRect;
@@ -155,8 +156,9 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             UpdatePartInfoTransform();
             return;
         }
-        // Match the Mammoth world-space panel: keep the artwork square to the
-        // phone camera rather than inheriting a tilt from the animal's axes.
+        // Keep the floating panel in the user's view while the animal wanders.
+        // Its camera-relative offset preserves the user's drag position.
+        infoCanvas.transform.position = Camera.main.transform.TransformPoint(infoCameraLocalPosition);
         infoCanvas.transform.rotation = Camera.main.transform.rotation;
         UpdatePartInfoTransform();
     }
@@ -383,6 +385,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             : 2f * distance * Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, Screen.height);
         Vector3 delta = (view.transform.right * screenDelta.x + view.transform.up * screenDelta.y) * unitsPerScreenPixel;
         infoCanvas.transform.position += delta;
+        infoCameraLocalPosition = view.transform.InverseTransformPoint(infoCanvas.transform.position);
     }
 
     private void ShowInfo3()
@@ -435,10 +438,11 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         float distanceForHeight = panelHeight / Mathf.Max(0.01f, 2f * Mathf.Tan(verticalHalfFov) * viewFill);
         float distance = Mathf.Max(0.65f, distanceForWidth, distanceForHeight);
 
-        // Viewport centre keeps both cards visible; the panel stays at this world
-        // position after opening, so users can still drag and pinch-resize it.
+        // Viewport centre keeps both cards visible. Keeping this offset relative
+        // to the camera prevents the panel leaving the screen as the animal wanders.
         infoCanvas.transform.position = view.ViewportToWorldPoint(new Vector3(0.5f, 0.55f, distance));
         infoCanvas.transform.rotation = view.transform.rotation;
+        infoCameraLocalPosition = view.transform.InverseTransformPoint(infoCanvas.transform.position);
     }
 
     private void CreateInfoCanvas()

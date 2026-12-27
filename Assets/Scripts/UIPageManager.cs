@@ -33,6 +33,7 @@ public class UIPageManager : MonoBehaviour
     private Image animalFreezeImage;
     private Button zoomHintTargetButton;
     private GameObject zoomHintObject;
+    private GameObject zoomHintHandObject;
     private Coroutine zoomHintRoutine;
     private bool animalsFrozen;
 
@@ -294,16 +295,21 @@ public class UIPageManager : MonoBehaviour
             zoomHintObject = new GameObject("Shrink Hint", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             zoomHintObject.transform.SetParent(parentRect, false);
             RectTransform hintRect = zoomHintObject.GetComponent<RectTransform>();
-            hintRect.anchorMin = zoomRect.anchorMin;
-            hintRect.anchorMax = zoomRect.anchorMax;
-            hintRect.pivot = zoomRect.pivot;
-            const float hintWidth = 155f;
-            const float gap = 8f;
-            hintRect.offsetMin = zoomRect.offsetMin + new Vector2(-hintWidth - gap, 0f);
-            hintRect.offsetMax = zoomRect.offsetMax + new Vector2(-gap, 0f);
+            const float hintWidth = 176f;
+            const float hintHeight = 68f;
+            hintRect.anchorMin = new Vector2(0.5f, 0.5f);
+            hintRect.anchorMax = new Vector2(0.5f, 0.5f);
+            hintRect.pivot = new Vector2(0.5f, 0.5f);
+            hintRect.sizeDelta = new Vector2(hintWidth, hintHeight);
+            hintRect.anchoredPosition = new Vector2(
+                zoomRect.localPosition.x - zoomRect.rect.width * 0.5f - hintWidth * 0.5f - 8f,
+                zoomRect.localPosition.y + 32f);
 
             Image background = zoomHintObject.GetComponent<Image>();
-            background.enabled = false;
+            background.sprite = CreateShrinkHintBubbleSprite();
+            background.type = Image.Type.Simple;
+            background.preserveAspect = false;
+            background.color = Color.white;
             background.raycastTarget = false;
 
             GameObject labelObject = new GameObject("Shrink Hint Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
@@ -317,15 +323,74 @@ public class UIPageManager : MonoBehaviour
             label.text = "Tap to shrink";
             label.alignment = TextAnchor.MiddleCenter;
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.035f), 15, 20);
+            label.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.032f), 15, 18);
             label.fontStyle = FontStyle.Bold;
-            label.color = Color.white;
+            label.color = new Color(0.12f, 0.12f, 0.12f, 1f);
             label.raycastTarget = false;
+
+            GameObject handObject = new GameObject("Shrink Hint Hand", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            zoomHintHandObject = handObject;
+            handObject.transform.SetParent(parentRect, false);
+            RectTransform handRect = handObject.GetComponent<RectTransform>();
+            handRect.anchorMin = new Vector2(0.5f, 0.5f);
+            handRect.anchorMax = new Vector2(0.5f, 0.5f);
+            handRect.pivot = new Vector2(0.5f, 0.5f);
+            handRect.sizeDelta = new Vector2(66f, 66f);
+            handRect.anchoredPosition = (Vector2)zoomRect.localPosition + new Vector2(24f, -30f);
+            Image handImage = handObject.GetComponent<Image>();
+            handImage.sprite = CreatePointingHandSprite();
+            handImage.preserveAspect = true;
+            handImage.raycastTarget = false;
+            handObject.transform.SetAsLastSibling();
 
             zoomHintTargetButton.onClick.AddListener(HideZoomHint);
             zoomHintObject.SetActive(false);
+            handObject.SetActive(false);
             return;
         }
+    }
+
+    private static Sprite CreateShrinkHintBubbleSprite()
+    {
+        const int width = 200;
+        const int height = 84;
+        const float radius = 18f;
+        const float left = 2f;
+        const float right = 197f;
+        const float bottom = 12f;
+        const float top = 82f;
+        Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            name = "Shrink Hint Bubble Texture",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        Color32[] pixels = new Color32[width * height];
+        Color32 white = new Color32(255, 255, 255, 255);
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            float roundedX = Mathf.Clamp(x, left + radius, right - radius);
+            float roundedY = Mathf.Clamp(y, bottom + radius, top - radius);
+            bool inRoundedBody = (x - roundedX) * (x - roundedX) + (y - roundedY) * (y - roundedY) <= radius * radius;
+            bool inTail = PointInTriangle(x, y, 144f, 13f, 173f, 13f, 161f, 1f);
+            if (inRoundedBody || inTail)
+                pixels[y * width + x] = white;
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static bool PointInTriangle(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
+    {
+        float d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+        float d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+        float d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+        bool hasNegative = d1 < 0f || d2 < 0f || d3 < 0f;
+        bool hasPositive = d1 > 0f || d2 > 0f || d3 > 0f;
+        return !(hasNegative && hasPositive);
     }
 
     private void ShowZoomHint()
@@ -338,6 +403,8 @@ public class UIPageManager : MonoBehaviour
         if (zoomHintRoutine != null)
             StopCoroutine(zoomHintRoutine);
         zoomHintObject.SetActive(true);
+        if (zoomHintHandObject != null)
+            zoomHintHandObject.SetActive(true);
         zoomHintRoutine = StartCoroutine(HideZoomHintAfterDelay());
     }
 
@@ -346,6 +413,8 @@ public class UIPageManager : MonoBehaviour
         yield return new WaitForSecondsRealtime(4f);
         if (zoomHintObject != null)
             zoomHintObject.SetActive(false);
+        if (zoomHintHandObject != null)
+            zoomHintHandObject.SetActive(false);
         zoomHintRoutine = null;
     }
 
@@ -358,6 +427,87 @@ public class UIPageManager : MonoBehaviour
         }
         if (zoomHintObject != null)
             zoomHintObject.SetActive(false);
+        if (zoomHintHandObject != null)
+            zoomHintHandObject.SetActive(false);
+    }
+
+    private static Sprite CreatePointingHandSprite()
+    {
+        const int size = 96;
+        float[] alpha = new float[size * size];
+        DrawHandSegment(alpha, size, 23f, 75f, 52f, 49f, 7.5f);
+        DrawHandCircle(alpha, size, 23f, 75f, 7.5f);
+        DrawHandEllipse(alpha, size, 61f, 38f, 18f, 16f);
+        DrawHandSegment(alpha, size, 43f, 60f, 52f, 49f, 5.5f);
+        DrawHandCircle(alpha, size, 43f, 60f, 5.5f);
+        DrawHandSegment(alpha, size, 54f, 65f, 59f, 50f, 5.5f);
+        DrawHandCircle(alpha, size, 54f, 65f, 5.5f);
+        DrawHandSegment(alpha, size, 66f, 59f, 67f, 47f, 5.5f);
+        DrawHandCircle(alpha, size, 66f, 59f, 5.5f);
+        DrawHandSegment(alpha, size, 62f, 41f, 77f, 48f, 6f);
+        DrawHandSegment(alpha, size, 70f, 31f, 84f, 18f, 10f);
+
+        Color32[] pixels = new Color32[alpha.Length];
+        for (int i = 0; i < alpha.Length; i++)
+            pixels[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha[i] * 255f));
+
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "Shrink Hint Pointing Hand Texture",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static void DrawHandCircle(float[] alpha, int size, float cx, float cy, float radius)
+    {
+        DrawHandEllipse(alpha, size, cx, cy, radius, radius);
+    }
+
+    private static void DrawHandEllipse(float[] alpha, int size, float cx, float cy, float rx, float ry)
+    {
+        int minX = Mathf.Max(0, Mathf.FloorToInt(cx - rx - 1f));
+        int maxX = Mathf.Min(size - 1, Mathf.CeilToInt(cx + rx + 1f));
+        int minY = Mathf.Max(0, Mathf.FloorToInt(cy - ry - 1f));
+        int maxY = Mathf.Min(size - 1, Mathf.CeilToInt(cy + ry + 1f));
+        for (int y = minY; y <= maxY; y++)
+        for (int x = minX; x <= maxX; x++)
+        {
+            float dx = (x - cx) / Mathf.Max(0.01f, rx);
+            float dy = (y - cy) / Mathf.Max(0.01f, ry);
+            float edge = (1f - Mathf.Sqrt(dx * dx + dy * dy)) * Mathf.Min(rx, ry);
+            float coverage = Mathf.Clamp01(edge + 0.5f);
+            int index = y * size + x;
+            alpha[index] = Mathf.Max(alpha[index], coverage);
+        }
+    }
+
+    private static void DrawHandSegment(float[] alpha, int size, float ax, float ay, float bx, float by, float radius)
+    {
+        float minXf = Mathf.Min(ax, bx) - radius - 1f;
+        float maxXf = Mathf.Max(ax, bx) + radius + 1f;
+        float minYf = Mathf.Min(ay, by) - radius - 1f;
+        float maxYf = Mathf.Max(ay, by) + radius + 1f;
+        int minX = Mathf.Max(0, Mathf.FloorToInt(minXf));
+        int maxX = Mathf.Min(size - 1, Mathf.CeilToInt(maxXf));
+        int minY = Mathf.Max(0, Mathf.FloorToInt(minYf));
+        int maxY = Mathf.Min(size - 1, Mathf.CeilToInt(maxYf));
+        Vector2 start = new Vector2(ax, ay);
+        Vector2 segment = new Vector2(bx - ax, by - ay);
+        float lengthSquared = Mathf.Max(0.0001f, segment.sqrMagnitude);
+        for (int y = minY; y <= maxY; y++)
+        for (int x = minX; x <= maxX; x++)
+        {
+            Vector2 point = new Vector2(x, y);
+            float amount = Mathf.Clamp01(Vector2.Dot(point - start, segment) / lengthSquared);
+            float distance = Vector2.Distance(point, start + segment * amount);
+            float coverage = Mathf.Clamp01(radius + 0.5f - distance);
+            int index = y * size + x;
+            alpha[index] = Mathf.Max(alpha[index], coverage);
+        }
     }
 
     private void OnDestroy()
