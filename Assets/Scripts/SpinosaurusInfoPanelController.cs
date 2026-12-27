@@ -418,23 +418,27 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private void PositionPanelBesideSpinosaurus()
     {
         if (spinosaurus == null || Camera.main == null || infoCanvas == null) return;
-        Renderer[] renderers = spinosaurus.GetComponentsInChildren<Renderer>(true);
-        bool found = false;
-        Bounds bounds = new Bounds(spinosaurus.transform.position, Vector3.one * 0.5f);
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            if (!renderers[i].enabled) continue;
-            if (!found) { bounds = renderers[i].bounds; found = true; }
-            else bounds.Encapsulate(renderers[i].bounds);
-        }
+        Camera view = Camera.main;
+        RectTransform canvasRect = infoCanvas.transform as RectTransform;
+        if (canvasRect == null) return;
 
-        Transform root = spinosaurus.transform;
-        Vector3 side = root.right.normalized;
-        float sideExtent = Mathf.Abs(side.x) * bounds.extents.x + Mathf.Abs(side.y) * bounds.extents.y + Mathf.Abs(side.z) * bounds.extents.z;
-        float panelWidth = (info3Texture.width + info4Texture.width) * worldUnitsPerPixel + panelGap;
-        infoCanvas.transform.position = bounds.center + side * (sideExtent + panelClearance + panelWidth * 0.5f) +
-                                        Vector3.up * panelHeightOffset + root.forward * 0.04f;
-        infoCanvas.transform.rotation = Camera.main.transform.rotation;
+        // Keep the complete Info 3 + Info 4 canvas inside the camera view.
+        // Its old animal-relative side position could land behind or outside the
+        // phone camera when the Spinosaurus was placed near the edge of view.
+        float scale = Mathf.Abs(infoCanvas.transform.lossyScale.x);
+        float panelWidth = canvasRect.rect.width * scale;
+        float panelHeight = canvasRect.rect.height * scale;
+        float verticalHalfFov = view.fieldOfView * 0.5f * Mathf.Deg2Rad;
+        float horizontalHalfFov = Mathf.Atan(Mathf.Tan(verticalHalfFov) * view.aspect);
+        const float viewFill = 0.86f;
+        float distanceForWidth = panelWidth / Mathf.Max(0.01f, 2f * Mathf.Tan(horizontalHalfFov) * viewFill);
+        float distanceForHeight = panelHeight / Mathf.Max(0.01f, 2f * Mathf.Tan(verticalHalfFov) * viewFill);
+        float distance = Mathf.Max(0.65f, distanceForWidth, distanceForHeight);
+
+        // Viewport centre keeps both cards visible; the panel stays at this world
+        // position after opening, so users can still drag and pinch-resize it.
+        infoCanvas.transform.position = view.ViewportToWorldPoint(new Vector3(0.5f, 0.55f, distance));
+        infoCanvas.transform.rotation = view.transform.rotation;
     }
 
     private void CreateInfoCanvas()

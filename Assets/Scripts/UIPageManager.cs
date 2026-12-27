@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,6 +31,9 @@ public class UIPageManager : MonoBehaviour
     private RawImage masterAudioToggleImage;
     private Button animalFreezeButton;
     private Image animalFreezeImage;
+    private Button zoomHintTargetButton;
+    private GameObject zoomHintObject;
+    private Coroutine zoomHintRoutine;
     private bool animalsFrozen;
 
     private void Awake()
@@ -53,6 +57,7 @@ public class UIPageManager : MonoBehaviour
         WirePageNavigation();
         BuildSettingsOverlay();
         BuildAnimalFreezeButton();
+        BuildZoomHint();
         ApplyMasterAudio(PlayerPrefs.GetInt("ForgottenPast.MasterAudio", 1) == 1);
     }
 
@@ -77,7 +82,12 @@ public class UIPageManager : MonoBehaviour
         }
 
         if (pageIndex == 6)
+        {
             SyncAnimalFreezeButton();
+            ShowZoomHint();
+        }
+        else
+            HideZoomHint();
 
         if (homeMusicSource == null || homeBackgroundMusic == null)
         {
@@ -262,6 +272,98 @@ public class UIPageManager : MonoBehaviour
             animalsFrozen = anyFrozen;
         animalFreezeImage.sprite = animalsFrozen ? unfreezeSprite : freezeSprite;
         animalFreezeImage.enabled = animalFreezeImage.sprite != null;
+    }
+
+    private void BuildZoomHint()
+    {
+        if (pages == null || pages.Count <= 6 || pages[6] == null)
+            return;
+
+        Button[] buttons = pages[6].GetComponentsInChildren<Button>(true);
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (buttons[i] == null || !string.Equals(buttons[i].gameObject.name, "Zoom out", System.StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            zoomHintTargetButton = buttons[i];
+            RectTransform zoomRect = zoomHintTargetButton.transform as RectTransform;
+            RectTransform parentRect = zoomRect != null ? zoomRect.parent as RectTransform : null;
+            if (zoomRect == null || parentRect == null)
+                return;
+
+            zoomHintObject = new GameObject("Shrink Hint", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            zoomHintObject.transform.SetParent(parentRect, false);
+            RectTransform hintRect = zoomHintObject.GetComponent<RectTransform>();
+            hintRect.anchorMin = zoomRect.anchorMin;
+            hintRect.anchorMax = zoomRect.anchorMax;
+            hintRect.pivot = zoomRect.pivot;
+            const float hintWidth = 190f;
+            const float gap = 10f;
+            hintRect.offsetMin = zoomRect.offsetMin + new Vector2(-hintWidth - gap, 0f);
+            hintRect.offsetMax = zoomRect.offsetMax + new Vector2(-gap, 0f);
+
+            Image background = zoomHintObject.GetComponent<Image>();
+            background.color = new Color(0.08f, 0.09f, 0.085f, 0.78f);
+            background.raycastTarget = false;
+
+            GameObject labelObject = new GameObject("Shrink Hint Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            labelObject.transform.SetParent(zoomHintObject.transform, false);
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(6f, 2f);
+            labelRect.offsetMax = new Vector2(-6f, -2f);
+            Text label = labelObject.GetComponent<Text>();
+            label.text = "Tap to shrink";
+            label.alignment = TextAnchor.MiddleCenter;
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.045f), 18, 30);
+            label.fontStyle = FontStyle.Bold;
+            label.color = Color.white;
+            label.raycastTarget = false;
+
+            zoomHintTargetButton.onClick.AddListener(HideZoomHint);
+            zoomHintObject.SetActive(false);
+            return;
+        }
+    }
+
+    private void ShowZoomHint()
+    {
+        if (zoomHintObject == null)
+            BuildZoomHint();
+        if (zoomHintObject == null)
+            return;
+
+        if (zoomHintRoutine != null)
+            StopCoroutine(zoomHintRoutine);
+        zoomHintObject.SetActive(true);
+        zoomHintRoutine = StartCoroutine(HideZoomHintAfterDelay());
+    }
+
+    private IEnumerator HideZoomHintAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(4f);
+        if (zoomHintObject != null)
+            zoomHintObject.SetActive(false);
+        zoomHintRoutine = null;
+    }
+
+    private void HideZoomHint()
+    {
+        if (zoomHintRoutine != null)
+        {
+            StopCoroutine(zoomHintRoutine);
+            zoomHintRoutine = null;
+        }
+        if (zoomHintObject != null)
+            zoomHintObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (zoomHintTargetButton != null)
+            zoomHintTargetButton.onClick.RemoveListener(HideZoomHint);
     }
 
     private static Button GetOrCreateButton(GameObject target)
