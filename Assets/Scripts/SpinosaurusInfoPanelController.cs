@@ -29,6 +29,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     private RectTransform moreButtonRect;
     private AudioSource clickAudioSource;
     private SpinosaurusInteractionController interactionController;
+    private Renderer[] spinosaurusRenderers;
     private readonly Dictionary<Collider, BodyPart> bodyPartColliders = new Dictionary<Collider, BodyPart>();
     private Canvas partInfoCanvas;
     private TextMeshProUGUI partInfoText;
@@ -53,7 +54,11 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
 
     private void Awake()
     {
+        if (spinosaurus == null)
+            spinosaurus = GetComponent<PortalSpinosaurusWalk>();
         interactionController = FindFirstObjectByType<SpinosaurusInteractionController>();
+        if (spinosaurus != null)
+            spinosaurusRenderers = spinosaurus.GetComponentsInChildren<Renderer>(true);
         InstallBodyPartColliders();
         clickAudioSource = gameObject.AddComponent<AudioSource>();
         clickAudioSource.playOnAwake = false;
@@ -90,7 +95,7 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             trackingPointer = true;
             pointerDownPosition = screenPosition;
             pointerDownTime = Time.unscaledTime;
-            pressStartedOnAnimal = spinosaurus.IsScreenPointOverAnimal(screenPosition);
+            pressStartedOnAnimal = IsScreenPointOverSpinosaurus(screenPosition);
             pressStartedBodyPart = pressStartedOnAnimal
                 ? GetBodyPartHit(screenPosition, out pressStartedPartWorldPosition, out pressStartedPartCollider)
                 : BodyPart.None;
@@ -147,6 +152,40 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             pressStartedPartCollider = null;
             longPressTriggered = false;
         }
+    }
+
+    private bool IsScreenPointOverSpinosaurus(Vector2 screenPosition)
+    {
+        if (spinosaurusRenderers == null || Camera.main == null)
+            return false;
+        bool foundVisibleCorner = false;
+        Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+        Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+        for (int i = 0; i < spinosaurusRenderers.Length; i++)
+        {
+            Renderer item = spinosaurusRenderers[i];
+            if (item == null || !item.enabled || !item.gameObject.activeInHierarchy)
+                continue;
+            Bounds bounds = item.bounds;
+            for (int x = -1; x <= 1; x += 2)
+            for (int y = -1; y <= 1; y += 2)
+            for (int z = -1; z <= 1; z += 2)
+            {
+                Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(x, y, z));
+                Vector3 projected = Camera.main.WorldToScreenPoint(corner);
+                if (projected.z <= 0f)
+                    continue;
+                foundVisibleCorner = true;
+                min = Vector2.Min(min, new Vector2(projected.x, projected.y));
+                max = Vector2.Max(max, new Vector2(projected.x, projected.y));
+            }
+        }
+
+        if (!foundVisibleCorner)
+            return false;
+        Vector2 padding = (max - min) * 0.08f;
+        Rect screenBounds = Rect.MinMaxRect(min.x - padding.x, min.y - padding.y, max.x + padding.x, max.y + padding.y);
+        return screenBounds.Contains(screenPosition);
     }
 
     private void LateUpdate()
