@@ -143,7 +143,12 @@ public class PortalSequenceManager : MonoBehaviour
 
         if (portalRoot != null) portalRoot.gameObject.SetActive(false);
         if (doorGhostPreview != null) doorGhostPreview.gameObject.SetActive(false);
-        if (callMammothButton != null) callMammothButton.SetActive(false);
+        if (callMammothButton != null)
+        {
+            callMammothButton.SetActive(false);
+            UnityEngine.UI.Button callButton = callMammothButton.GetComponent<UnityEngine.UI.Button>();
+            if (callButton != null) callButton.interactable = true;
+        }
         ConfigureSelectedAnimal();
     }
 
@@ -343,7 +348,12 @@ public class PortalSequenceManager : MonoBehaviour
             doorController.open = false;
             doorController.transform.localRotation = Quaternion.identity;
         }
-        if (callMammothButton != null) callMammothButton.SetActive(false);
+        if (callMammothButton != null)
+        {
+            callMammothButton.SetActive(false);
+            UnityEngine.UI.Button callButton = callMammothButton.GetComponent<UnityEngine.UI.Button>();
+            if (callButton != null) callButton.interactable = true;
+        }
         if (mammothCallAudioSource != null) mammothCallAudioSource.Stop();
         if (snowfallInstance != null)
         {
@@ -411,6 +421,10 @@ public class PortalSequenceManager : MonoBehaviour
 
         if (callMammothButton != null)
         {
+            // This button is shared by both animals. Restore it for every newly
+            // opened portal session in case a previous call disabled it.
+            UnityEngine.UI.Button callButton = callMammothButton.GetComponent<UnityEngine.UI.Button>();
+            if (callButton != null) callButton.interactable = true;
             callMammothButton.SetActive(true);
             // Keep the call control above the placed-page hint artwork so it can receive taps.
             callMammothButton.transform.SetAsLastSibling();
