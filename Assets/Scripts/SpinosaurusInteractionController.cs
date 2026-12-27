@@ -342,9 +342,11 @@ public sealed class SpinosaurusInteractionController : MonoBehaviour, IPointerDo
             case 0: started = spinosaurus.PlayReactionSequence(attack); break;
             case 1: started = spinosaurus.PlayReactionSequence(new[] { "angry_movement_hit1" }); break;
             case 2: started = spinosaurus.PlayReactionSequence(new[] { "bosspoint1_attackB2_hit" }); break;
-            case 3: started = spinosaurus.PlayReactionSequence(new[] { "squawk" }, 3); soundRepeats = 3; break;
+            case 3: started = spinosaurus.PlayReactionSequence(new[] { "squawk" }); break;
             case 4: started = spinosaurus.PlayReactionSequence(new[] { "bosspoint1_attackB2_finish" }); break;
-            case 5: started = spinosaurus.PlaySillyWalkReaction(); sillyReactionActive = started; break;
+            // Play the silly animation through the one-shot reaction path, then
+            // return to idle instead of looping it as a moving reaction.
+            case 5: started = spinosaurus.PlayReactionSequence(new[] { "walk_agress_hit_headC" }); break;
         }
         if (started) PlayReactionSound(index, soundRepeats);
         if (started && reactionPanel != null)
