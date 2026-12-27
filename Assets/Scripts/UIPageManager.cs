@@ -297,13 +297,13 @@ public class UIPageManager : MonoBehaviour
             hintRect.anchorMin = zoomRect.anchorMin;
             hintRect.anchorMax = zoomRect.anchorMax;
             hintRect.pivot = zoomRect.pivot;
-            const float hintWidth = 190f;
-            const float gap = 10f;
+            const float hintWidth = 155f;
+            const float gap = 8f;
             hintRect.offsetMin = zoomRect.offsetMin + new Vector2(-hintWidth - gap, 0f);
             hintRect.offsetMax = zoomRect.offsetMax + new Vector2(-gap, 0f);
 
             Image background = zoomHintObject.GetComponent<Image>();
-            background.color = new Color(0.08f, 0.09f, 0.085f, 0.78f);
+            background.enabled = false;
             background.raycastTarget = false;
 
             GameObject labelObject = new GameObject("Shrink Hint Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
@@ -317,7 +317,7 @@ public class UIPageManager : MonoBehaviour
             label.text = "Tap to shrink";
             label.alignment = TextAnchor.MiddleCenter;
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.045f), 18, 30);
+            label.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.width * 0.035f), 15, 20);
             label.fontStyle = FontStyle.Bold;
             label.color = Color.white;
             label.raycastTarget = false;
