@@ -67,6 +67,18 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
         clickAudioSource.spatialBlend = 0f;
     }
 
+    private void OnDisable()
+    {
+        // The floating canvases are created as scene-root objects, so they do
+        // not automatically disappear when this Spinosaurus is switched off.
+        HideInfoPanels();
+        HidePartInfo();
+        trackingPointer = false;
+        draggingPanel = false;
+        pressStartedOnAnimal = false;
+        longPressTriggered = false;
+    }
+
     private void Update()
     {
         if (spinosaurus == null)
