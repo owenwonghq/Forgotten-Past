@@ -100,7 +100,11 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
             return;
         }
 
-        if (!spinosaurus.HasArrived || Pointer.current == null)
+        // The interaction page is only shown after the selected Spinosaurus has
+        // left the portal. Use the page and the visible model as the input gate,
+        // rather than HasArrived: that flag can be reset during a portal/session
+        // transition even while the animal is still visible on this page.
+        if (!spinosaurus.gameObject.activeInHierarchy || Pointer.current == null)
             return;
 
         Vector2 screenPosition = Pointer.current.position.ReadValue();
@@ -191,13 +195,27 @@ public sealed class SpinosaurusInfoPanelController : MonoBehaviour
     {
         if (spinosaurusRenderers == null || Camera.main == null)
             return false;
+
+        // Prefer an actual hit on any collider under the Spinosaurus. This lets
+        // a long press start on the tail, sail, feet, or other part even when a
+        // skinned renderer's projected bounds are narrow or irregular.
+        Ray ray = Camera.main.ScreenPointToRay(screenPosition);
+        RaycastHit[] hits = Physics.RaycastAll(ray, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider hitCollider = hits[i].collider;
+            if (hitCollider != null &&
+                (hitCollider.transform == spinosaurus.transform || hitCollider.transform.IsChildOf(spinosaurus.transform)))
+                return true;
+        }
+
         bool foundVisibleCorner = false;
         Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
         Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
         for (int i = 0; i < spinosaurusRenderers.Length; i++)
         {
             Renderer item = spinosaurusRenderers[i];
-            if (item == null || !item.enabled || !item.gameObject.activeInHierarchy)
+            if (item == null || !item.enabled || item.forceRenderingOff || !item.gameObject.activeInHierarchy)
                 continue;
             Bounds bounds = item.bounds;
             for (int x = -1; x <= 1; x += 2)
