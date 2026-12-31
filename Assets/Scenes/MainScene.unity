@@ -3043,6 +3043,7 @@ MonoBehaviour:
   knobTransform: {fileID: 868446405}
   spawnButton: {fileID: 415760935}
   callMammothButton: {fileID: 220880052}
+  portalPlacementPageIndex: 4
   portalPlacedPageIndex: 5
   finalInteractionPageIndex: 6
   mammothLegacyAnimation: {fileID: 1327940749}

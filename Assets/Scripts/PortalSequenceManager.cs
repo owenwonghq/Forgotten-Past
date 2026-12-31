@@ -28,6 +28,9 @@ public class PortalSequenceManager : MonoBehaviour
     public GameObject callMammothButton;
 
     [Header("UI Flow Integration")]
+    [Tooltip("Page index used to scan for a wall and preview the portal before placement")]
+    public int portalPlacementPageIndex = 4;
+
     [Tooltip("Page index to switch to after placing the portal (e.g., 5 for door view)")]
     public int portalPlacedPageIndex = 5;
 
@@ -158,7 +161,14 @@ public class PortalSequenceManager : MonoBehaviour
 
         if (!isPortalSpawned)
         {
-            UpdateGhostPreview();
+            if (IsPortalPlacementPageActive())
+                UpdateGhostPreview();
+            else
+            {
+                hasWallHit = false;
+                if (doorGhostPreview != null && doorGhostPreview.gameObject.activeSelf)
+                    doorGhostPreview.gameObject.SetActive(false);
+            }
             return;
         }
 
@@ -247,6 +257,8 @@ public class PortalSequenceManager : MonoBehaviour
 
     public async void SpawnPortalOnWall()
     {
+        // Ignore stale button events outside the dedicated wall-placement page.
+        if (!IsPortalPlacementPageActive()) return;
         if (portalRoot == null || Camera.main == null) return;
 
         Pose spawnPose;
@@ -308,6 +320,12 @@ public class PortalSequenceManager : MonoBehaviour
         {
             pageManager.ShowPage(portalPlacedPageIndex);
         }
+    }
+
+    private bool IsPortalPlacementPageActive()
+    {
+        UIPageManager pageManager = Object.FindFirstObjectByType<UIPageManager>();
+        return pageManager == null || pageManager.IsPageActive(portalPlacementPageIndex);
     }
 
     public void SetSelectedAnimal(bool selectSpinosaurus)
